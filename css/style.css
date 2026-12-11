@@ -311,6 +311,7 @@ body.feed-open { overflow: hidden; }
 .rail-btn span { font-size: 12px; font-weight: 800; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
 .rail-btn:hover { transform: scale(1.08); }
 .rail-btn.on { filter: drop-shadow(0 0 6px var(--yellow)); transform: scale(1.1); }
+.rail-btn.muted-state { opacity: .75; }
 .rail-btn:focus-visible { outline: 3px solid var(--sky); border-radius: 12px; }
 .rail-btn.mini { font-size: 20px; }
 .rail-btn.mini span { font-size: 11px; }

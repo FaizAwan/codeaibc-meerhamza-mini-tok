@@ -114,7 +114,7 @@
       playBtn.textContent = "▶";
     }
 
-    function next() { if (prefs.loop && !video.ended) return; index = (index + 1) % videoList.length; load(); }
+    function next() { index = (index + 1) % videoList.length; load(); }
     function prev() { index = (index - 1 + videoList.length) % videoList.length; load(); }
 
     video.addEventListener("waiting", () => loader.classList.add("show"));

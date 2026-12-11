@@ -89,15 +89,20 @@
         ${list.map((v, i) => `
         <section class="feed-slide" data-index="${i}" data-id="${esc(v.id)}">
           <div class="feed-media">
-            <video playsinline muted loop preload="none" data-src="${esc(v.url || v.file || "")}" aria-label="${esc(v.title)}"></video>
+            <video playsinline muted loop preload="none"
+              ${v.thumbImg ? `poster="${esc(v.thumbImg)}"` : ""}
+              data-src="${esc(v.url || v.file || "")}" aria-label="${esc(v.title)}"></video>
             <div class="feed-loader" aria-hidden="true"><div class="spinner"></div></div>
-            <div class="feed-fallback" ${v.url || v.file ? "hidden" : ""}><span class="feed-fallback-icon">${esc(v.thumb || "🎬")}</span><p>This lesson has no video file yet.</p></div>
+            <div class="feed-fallback" ${v.url || v.file ? "hidden" : ""}>
+              ${v.thumbImg ? `<img src="${esc(v.thumbImg)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1">` : ""}
+              <span class="feed-fallback-icon">${esc(v.thumb || "🎬")}</span><p>This lesson has no video file yet.</p>
+            </div>
             <button class="feed-playbtn" aria-label="Play or pause" hidden>▶</button>
           </div>
           <div class="feed-info">
             <div class="feed-creator">
               <span class="feed-avatar">${esc(v.thumb || "🎬")}</span>
-              <strong>@${esc((v.creatorName || "MiniTok").replace(/\\s+/g, "").toLowerCase())}</strong>
+              <strong>@${esc((v.creatorName || "MiniTok").replace(/\s+/g, "").toLowerCase())}</strong>
               <span class="badge">${v.age}+</span>
             </div>
             <h3 class="feed-title">${esc(v.title)}</h3>
@@ -176,7 +181,7 @@
           });
         }
       }
-      if (prevIdx !== index || opts && opts.force) recordView(index);
+      if (prevIdx !== index || (opts && opts.force)) recordView(index);
       lastSwitch = Date.now();
       feed.setAttribute("data-active", String(index));
     }
@@ -327,7 +332,6 @@
       activate(startIdx, { force: true });
     });
 
-    // Preload the next upcoming video's metadata only (no full download).
     feedCleanup = () => {
       io.disconnect();
       document.removeEventListener("keydown", onKey);

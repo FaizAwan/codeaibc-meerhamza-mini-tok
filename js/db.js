@@ -43,11 +43,14 @@
     { id: "v9", title: "Glowing Pumpkin Fairy", category: "fairy", age: 5, status: "pending", creatorId: "u_admin", views: 0, watch: 0, desc: "A fairy tale awaiting review.", thumb: "🧚", thumbImg: "https://picsum.photos/seed/minitok-fairy/360/480", url: "", hashtags: ["#fairy"], likes: 0, comments: 0 }
   ];
 
+  // The Root Super Admin is the single permanent owner account. It is never duplicated.
+  // Username "admin", password "admin" (local development only), role "super_admin", root: true.
+  const ROOT_EMAIL = "admin@minitok.app";
   const SAMPLE_USERS = [
-    { id: "u_admin", name: "Super Admin", email: "admin@minitok.app", username: "admin", password: "admin", role: "super_admin", verified: true, created: Date.now() - 86400000 * 40 },
-    { id: "u_mod", name: "Moderator Mia", email: "mod@minitok.app", password: "Mod#12345", role: "moderator", verified: true, created: Date.now() - 86400000 * 30 },
-    { id: "u_parent", name: "Parent Sam", email: "parent@minitok.app", password: "Parent#123", role: "parent", verified: true, created: Date.now() - 86400000 * 20, pin: "1234" },
-    { id: "u_creator", name: "Creator Cleo", email: "creator@minitok.app", password: "Creator#123", role: "creator", verified: true, created: Date.now() - 86400000 * 15 }
+    { id: "u_admin", name: "Root Owner", email: ROOT_EMAIL, username: "admin", password: "admin", role: "super_admin", root: true, verified: true, created: Date.now() - 86400000 * 40, suspended: false },
+    { id: "u_mod", name: "Moderator Mia", email: "mod@minitok.app", password: "Mod#12345", role: "moderator", verified: true, created: Date.now() - 86400000 * 30, suspended: false },
+    { id: "u_parent", name: "Parent Sam", email: "parent@minitok.app", password: "Parent#123", role: "parent", verified: true, created: Date.now() - 86400000 * 20, pin: "1234", suspended: false },
+    { id: "u_creator", name: "Creator Cleo", email: "creator@minitok.app", password: "Creator#123", role: "creator", verified: true, created: Date.now() - 86400000 * 15, suspended: false }
   ];
 
   // Default permission sets per role. Super Admin's are fixed in code; others are editable by Super Admin.
@@ -57,7 +60,17 @@
     creator: ["creator", "settings"],
     moderator: ["moderator", "settings"],
     admin: ["admin", "moderator", "creator", "parent", "child", "settings"],
-    super_admin: ["master", "admin", "moderator", "creator", "parent", "child", "settings"]
+    super_admin: ["master", "admin", "moderator", "creator", "parent", "child", "settings", "owner"]
+  };
+
+  const DEFAULT_SETTINGS = {
+    siteName: "MiniTok",
+    logoUrl: "",
+    themeColor: "#c9b8f5",
+    accentColor: "#9fd8f5",
+    allowRegistration: true,
+    maxUploadMb: 50,
+    requireParentApproval: true
   };
 
   function freshDb() {
@@ -81,7 +94,7 @@
       comments: [],
       rolePerms: JSON.parse(JSON.stringify(DEFAULT_ROLE_PERMS)),
       session: null,
-      settings: { siteName: "MiniTok", allowRegistration: true, maxUploadMb: 50, requireParentApproval: true },
+      settings: { ...DEFAULT_SETTINGS },
       sessionUser: null,
       seq: 100
     };
@@ -90,7 +103,7 @@
   let db = null;
 
   // Upgrades older saved data in place so existing records and logins keep working.
-  // The seeded Super Admin account is reused (never duplicated): username "admin", password "admin", role super_admin.
+  // The root owner account is reused (never duplicated), and only the root can keep the root flag.
   function migrate(d) {
     const base = freshDb();
     Object.keys(base).forEach(k => { if (d[k] === undefined) d[k] = base[k]; });
@@ -105,30 +118,36 @@
         if (!Array.isArray(v.hashtags)) v.hashtags = sample ? sample.hashtags : ["#kids"];
         if (v.likes === undefined) v.likes = sample ? sample.likes : 0;
         if (v.comments === undefined) v.comments = sample ? sample.comments : 0;
+        if (v.visible === undefined) v.visible = true;
       });
     }
     if (!Array.isArray(d.likes)) d.likes = [];
     if (!Array.isArray(d.comments)) d.comments = [];
 
-    // Find the Super Admin: by the known email, or any existing super_admin, or the old "admin" role.
-    let sa = d.users.find(u => u.email && u.email.toLowerCase() === "admin@minitok.app")
-      || d.users.find(u => u.role === "super_admin")
-      || d.users.find(u => u.role === "admin");
-    if (!sa) {
-      sa = { ...SAMPLE_USERS[0], created: Date.now() };
-      d.users.unshift(sa);
+    // Find the Root Owner: the flagged root, else the known email, else the username "admin", else any super_admin.
+    let root = d.users.find(u => u.root === true)
+      || d.users.find(u => u.email && u.email.toLowerCase() === ROOT_EMAIL)
+      || d.users.find(u => u.username && u.username.toLowerCase() === "admin")
+      || d.users.find(u => u.role === "super_admin");
+    if (!root) {
+      root = { ...SAMPLE_USERS[0], created: Date.now() };
+      d.users.unshift(root);
     }
-    sa.role = "super_admin";
-    sa.username = "admin";
-    sa.verified = true;
-    sa.suspended = false;
-    sa.password = "admin"; // plain value; auth.js hashes it on the first successful login
-    delete sa.passwordHash;
+    root.role = "super_admin";
+    root.root = true;
+    root.username = "admin";
+    root.verified = true;
+    root.suspended = false;
+    root.password = "admin"; // plain value; auth.js hashes it on the first successful login
+    delete root.passwordHash;
 
-    // Guarantee exactly one Super Admin account with the username "admin": demote duplicates.
+    // Only one root exists. Any other account trying to use the username "admin" or the root flag loses it.
     d.users.forEach(u => {
-      if (u !== sa && u.username === "admin") delete u.username;
-      if (u !== sa && u.role === "super_admin") u.role = "admin";
+      if (u !== root) {
+        if (u.username === "admin") delete u.username;
+        if (u.root) delete u.root;
+        if (u.role === "super_admin") u.role = "admin";
+      }
       if (u.suspended === undefined) u.suspended = false;
     });
 
@@ -138,6 +157,9 @@
     Object.keys(DEFAULT_ROLE_PERMS).forEach(r => {
       if (!Array.isArray(d.rolePerms[r])) d.rolePerms[r] = DEFAULT_ROLE_PERMS[r].slice();
     });
+
+    // Platform settings: fill in any new keys without losing values the owner already set.
+    d.settings = Object.assign({}, DEFAULT_SETTINGS, d.settings || {});
     return d;
   }
 
@@ -189,6 +211,8 @@
     reset,
     CATEGORIES,
     DEFAULT_ROLE_PERMS,
+    DEFAULT_SETTINGS,
+    ROOT_EMAIL,
     catName: id => (CATEGORIES.find(c => c.id === id) || { name: id }).name,
     catIcon: id => (CATEGORIES.find(c => c.id === id) || { icon: "🎈" }).icon
   };

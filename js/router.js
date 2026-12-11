@@ -8,7 +8,7 @@
   }
 
   function match(hash) {
-    const path = (hash || "#/").replace(/^#/, "") || "/";
+    const path = (hash || "#/").replace(/^#/, "").replace(/^\/+/, "").replace(/\/+$/, "");
     for (const r of routes) {
       const names = [];
       const re = new RegExp("^" + r.pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return "([^/]+)"; }) + "$");
@@ -27,15 +27,19 @@
     else render();
   }
 
+  // Shown for any unknown URL. Logged-in users get a button back to their own dashboard.
   function notFound(root) {
+    const user = MiniAuth.currentUser();
+    const home = user ? MiniAuth.homeFor(user.role) : "#/";
     root.innerHTML = `<div class="container-kid empty">
       <div class="big">🧭</div><h2>Page not found</h2>
       <p>This page does not exist. Let's get you back home.</p>
-      <a class="btn btn-sky" href="#/" data-go="#/">🏠 Back to home</a></div>`;
+      <a class="btn btn-sky" href="${home}" data-go="${home}">🏠 ${user ? "My dashboard" : "Back to home"}</a></div>`;
   }
 
   function render() {
     const root = app();
+    if (!root) return;
     const hit = match(location.hash);
     if (!hit) { notFound(root); return; }
     const { route: r, params } = hit;
@@ -54,7 +58,7 @@
     try {
       r.render(wrap, params);
     } catch (err) {
-      console.error(err);
+      console.error("[MiniTok] Page render failed for", location.hash, err);
       wrap.innerHTML = `<div class="container-kid empty"><div class="big">🙈</div>
         <p>Something went wrong on this page.</p>
         <a class="btn btn-sky" href="#/" data-go="#/">🏠 Back to home</a></div>`;

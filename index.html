@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MiniTok – Kids Short Videos</title>
   <meta name="description" content="MiniTok is a safe, cute short-video platform for kids with parental controls and human moderation." />
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <!-- Three.js loaded as an ES module (classic build/three.min.js is deprecated). Exposes window.THREE. -->
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+    window.THREE = THREE;
+    window.dispatchEvent(new Event("minitok-three-ready"));
+  </script>
 </head>
 <body class="min-h-screen">
   <!-- Animated loading screen -->
@@ -37,20 +41,15 @@
   <!-- App root -->
   <div id="app"></div>
 
-  <!-- Scripts (order matters) -->
+  <!-- Scripts (order matters: router must load before any page module calls MiniRouter.route) -->
   <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/router.js"></script>
   <script src="js/player.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/pages/public.js"></script>
   <script src="js/pages/auth-pages.js"></script>
-  <script src="js/pages/child.js"></script>
-  <script src="js/pages/parent.js"></script>
-  <script src="js/pages/creator.js"></script>
-  <script src="js/pages/moderator.js"></script>
-  <script src="js/pages/admin.js"></script>
-  <script src="js/router.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

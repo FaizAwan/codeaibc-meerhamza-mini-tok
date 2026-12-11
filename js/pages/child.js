@@ -1,17 +1,35 @@
-/* Child dashboard (#/child/dashboard) and the child's vertical video feed (#/feed). */
+/* Child dashboard (#/child/dashboard), the TikTok-style vertical swipe feed (#/feed) and the other child pages. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
 
   function myChild(user) {
     const db = MiniDB.get();
-    return db.children.find(c => c.parentId === user.id) || db.children[0] || { name: user.name, avatar: "🦊" };
+    return db.children.find(c => c.parentId === user.id) || db.children[0] || { name: user.name, avatar: "🦊", ageLimit: 12 };
   }
 
   function bottomNav(active) {
-    const items = [["#/child/dashboard", "🏠", "Home"], ["#/feed", "🎬", "Watch"], ["#/favorites", "⭐", "Favourites"], ["#/history", "🕘", "History"]];
+    const items = [
+      ["#/child/dashboard", "🏠", "Home"],
+      ["#/explore", "🔎", "Explore"],
+      ["#/feed", "🎬", "Upload"],
+      ["#/favorites", "⭐", "Favorites"],
+      ["#/profile", "👤", "Profile"]
+    ];
     return `<nav class="bottomnav" aria-label="Child navigation">${items.map(([h, ic, t]) =>
       `<a href="${h}" data-nav class="${active === h ? "active" : ""}"><span class="ic">${ic}</span>${t}</a>`).join("")}</nav>`;
+  }
+
+  // Child safety: only published, age-appropriate, parent-approved videos that the parent has not blocked.
+  function safeVideos(user) {
+    const db = MiniDB.get();
+    const child = myChild(user);
+    const limit = child.ageLimit || 12;
+    return db.videos.filter(v =>
+      v.status === "published" &&
+      (v.age || 0) <= limit &&
+      !db.blockedVideos.includes(v.id)
+    );
   }
 
   R("child/dashboard", { perm: "child" }, (el) => {
@@ -20,7 +38,7 @@
     const db = MiniDB.get();
     const watched = db.history.filter(h => h.userId === user.id).length;
     const favs = db.favorites.filter(f => f.userId === user.id).length;
-    const published = db.videos.filter(v => v.status === "published");
+    const published = safeVideos(user);
     el.innerHTML = `
       <div class="container-kid has-bottomnav">
         <section class="glass" style="padding:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
@@ -46,30 +64,275 @@
     window.__playlist = published;
   });
 
-  // Vertical feed: the full published list with previous/next and the player controls.
+  // ---------- TikTok-style vertical swipe feed ----------
+  // One full-screen slide per video. Only the active slide and the next one get a video source (lazy loading).
+  let feedCleanup = null;
+
   R("feed", { perm: "child" }, (el) => {
-    const list = MiniDB.get().videos.filter(v => v.status === "published");
+    if (feedCleanup) { feedCleanup(); feedCleanup = null; }
+    const user = MiniAuth.currentUser();
+    const list = safeVideos(user);
+    window.__playlist = list;
+
+    if (!list.length) {
+      el.innerHTML = `<div class="container-kid has-bottomnav" style="text-align:center">
+        <h1>🎬 Video feed</h1>${MiniDash.emptyState("🎞️", "No approved videos yet. Check back soon!")}</div>${bottomNav("#/feed")}`;
+      return;
+    }
+
+    const db = MiniDB.get();
+    const isLiked = id => (db.likes || []).some(l => l.userId === user.id && l.videoId === id);
+    const isFav = id => db.favorites.some(f => f.userId === user.id && f.videoId === id);
+
     el.innerHTML = `
-      <div class="container-kid has-bottomnav" style="text-align:center">
-        <h1 style="margin:10px 0 6px">🎬 Video feed</h1>
-        <p class="hint">Swipe up/down or use the arrows to browse. Tap ▶ to play.</p>
-        <div class="grid-videos" style="margin:16px 0">${list.map(MiniUI.videoCard).join("")}</div>
-        ${list.length ? `<button class="btn btn-mint" data-open="${esc(list[0].id)}">▶ Play the feed</button>` : MiniDash.emptyState("🎞️", "No videos yet. Check back soon!")}
+      <div class="feed" id="feed" tabindex="0" aria-label="Video feed. Use arrow keys to change video.">
+        ${list.map((v, i) => `
+        <section class="feed-slide" data-index="${i}" data-id="${esc(v.id)}">
+          <div class="feed-media">
+            <video playsinline muted loop preload="none" data-src="${esc(v.url || v.file || "")}" aria-label="${esc(v.title)}"></video>
+            <div class="feed-loader" aria-hidden="true"><div class="spinner"></div></div>
+            <div class="feed-fallback" ${v.url || v.file ? "hidden" : ""}><span class="feed-fallback-icon">${esc(v.thumb || "🎬")}</span><p>This lesson has no video file yet.</p></div>
+            <button class="feed-playbtn" aria-label="Play or pause" hidden>▶</button>
+          </div>
+          <div class="feed-info">
+            <div class="feed-creator">
+              <span class="feed-avatar">${esc(v.thumb || "🎬")}</span>
+              <strong>@${esc((v.creatorName || "MiniTok").replace(/\\s+/g, "").toLowerCase())}</strong>
+              <span class="badge">${v.age}+</span>
+            </div>
+            <h3 class="feed-title">${esc(v.title)}</h3>
+            <p class="feed-desc">${esc(v.desc || "")}</p>
+            <div class="feed-tags">
+              <span class="feed-cat">${esc(MiniDB.catIcon(v.category))} ${esc(MiniDB.catName(v.category))}</span>
+              ${(v.hashtags || ["#kids", "#learning"]).map(t => `<span class="feed-tag">${esc(t)}</span>`).join("")}
+            </div>
+          </div>
+          <div class="feed-rail">
+            <button class="rail-btn ${isLiked(v.id) ? "on" : ""}" data-act="like" aria-label="Like">❤️<span>${v.likes || 0}</span></button>
+            <button class="rail-btn" data-act="comment" aria-label="Comments">💬<span>${v.comments || 0}</span></button>
+            <button class="rail-btn ${isFav(v.id) ? "on" : ""}" data-act="fav" aria-label="Favorite">⭐<span>Save</span></button>
+            <button class="rail-btn" data-act="share" aria-label="Share">↗️<span>Share</span></button>
+            <button class="rail-btn" data-act="profile" aria-label="Creator profile">👤<span>Creator</span></button>
+          </div>
+        </section>`).join("")}
       </div>
       ${bottomNav("#/feed")}`;
-    window.__playlist = list;
-  });
 
-  R("explore", { perm: "child" }, (el) => {
-    const list = MiniDB.get().videos.filter(v => v.status === "published");
-    el.innerHTML = `
-      <div class="container-kid has-bottomnav">
-        <h1>🔎 Explore videos</h1>
-        <div class="chips" style="margin-bottom:12px">${MiniDB.CATEGORIES.map(c => `<span class="cat-chip">${c.icon} ${esc(c.name)}</span>`).join("")}</div>
-        <div class="grid-videos">${list.map(MiniUI.videoCard).join("")}</div>
-      </div>
-      ${bottomNav("#/explore")}`;
-    window.__playlist = list;
+    const feed = el.querySelector("#feed");
+    const slides = Array.from(feed.querySelectorAll(".feed-slide"));
+    let active = 0;
+    let lastSwitch = 0;
+
+    function videoOf(slide) { return slide.querySelector("video"); }
+
+    // Load the source only when a slide is near the viewport (current or next). Unload distant ones.
+    function ensureSource(slide) {
+      const v = videoOf(slide);
+      if (v.dataset.src && !v.src) { v.src = v.dataset.src; }
+    }
+    function unloadSource(slide) {
+      const v = videoOf(slide);
+      if (v.src) { v.pause(); v.removeAttribute("src"); v.load(); }
+    }
+
+    function recordView(index) {
+      const item = list[index];
+      const u = MiniAuth.currentUser();
+      if (!u) return;
+      db.history = db.history.filter(h => !(h.videoId === item.id && h.userId === u.id));
+      db.history.unshift({ userId: u.id, videoId: item.id, at: Date.now() });
+      db.history = db.history.slice(0, 200);
+      item.views = (item.views || 0) + 1;
+      MiniDB.save();
+    }
+
+    function activate(index, opts) {
+      if (index < 0 || index >= slides.length) return;
+      const prevIdx = active;
+      active = index;
+      const cur = slides[index];
+      const curVid = videoOf(cur);
+
+      // Pause every other video (the previous one leaving the screen).
+      slides.forEach((s, i) => {
+        if (i !== index) { const vv = videoOf(s); if (!vv.paused) vv.pause(); }
+      });
+
+      // Lazy-load: current + next slide only. Free the rest.
+      slides.forEach((s, i) => {
+        if (Math.abs(i - index) <= 1) ensureSource(s); else unloadSource(s);
+      });
+
+      const loader = cur.querySelector(".feed-loader");
+      if (curVid.src) {
+        loader.style.display = "flex";
+        curVid.muted = false;
+        const playPromise = curVid.play();
+        if (playPromise && playPromise.catch) {
+          playPromise.catch(() => {
+            // Browsers can block unmuted autoplay; fall back to muted playback.
+            curVid.muted = true;
+            curVid.play().catch(() => {});
+          });
+        }
+      }
+      if (prevIdx !== index || opts && opts.force) recordView(index);
+      lastSwitch = Date.now();
+      feed.setAttribute("data-active", String(index));
+    }
+
+    // Observe visibility: pause any video that is not at least 60% visible; play the most visible one.
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const v = videoOf(entry.target);
+        const loader = entry.target.querySelector(".feed-loader");
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.6) {
+          if (!v.paused) v.pause();
+        }
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          const idx = Number(entry.target.dataset.index);
+          if (idx !== active) activate(idx);
+        }
+        // Hide loader once data is ready.
+        v.oncanplay = () => { if (loader) loader.style.display = "none"; };
+        v.onwaiting = () => { if (loader) loader.style.display = "flex"; };
+        v.onplaying = () => { if (loader) loader.style.display = "none"; };
+      });
+    }, { root: feed, threshold: [0, 0.6, 1] });
+    slides.forEach(s => io.observe(s));
+
+    // Snap-scroll helpers (smooth, throttled so one wheel flick moves one video).
+    function goTo(index) {
+      if (index < 0 || index >= slides.length) return;
+      slides[index].scrollIntoView({ behavior: "smooth", block: "start" });
+      activate(index);
+    }
+    function step(dir) {
+      if (Date.now() - lastSwitch < 350) return;
+      goTo(active + dir);
+    }
+
+    // Mouse wheel (desktop) and trackpad: one step per gesture.
+    let wheelLock = false;
+    feed.addEventListener("wheel", e => {
+      e.preventDefault();
+      if (wheelLock) return;
+      wheelLock = true;
+      step(e.deltaY > 0 ? 1 : -1);
+      setTimeout(() => { wheelLock = false; }, 450);
+    }, { passive: false });
+
+    // Touch swipe (mobile): swipe up = next, swipe down = previous.
+    let touchY = null;
+    feed.addEventListener("touchstart", e => { touchY = e.touches[0].clientY; }, { passive: true });
+    feed.addEventListener("touchend", e => {
+      if (touchY === null) return;
+      const dy = e.changedTouches[0].clientY - touchY;
+      touchY = null;
+      if (Math.abs(dy) > 50) step(dy < 0 ? 1 : -1);
+    });
+
+    // Keyboard: arrows, space to play/pause.
+    const onKey = e => {
+      if (!document.getElementById("feed")) { document.removeEventListener("keydown", onKey); return; }
+      if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); step(1); }
+      else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); step(-1); }
+      else if (e.key === " ") { e.preventDefault(); togglePlay(slides[active]); }
+    };
+    document.addEventListener("keydown", onKey);
+
+    function togglePlay(slide) {
+      const v = videoOf(slide);
+      if (!v.src) return;
+      if (v.paused) v.play().catch(() => {}); else v.pause();
+      updatePlayBtn(slide);
+    }
+    function updatePlayBtn(slide) {
+      const btn = slide.querySelector(".feed-playbtn");
+      const v = videoOf(slide);
+      btn.textContent = v.paused ? "▶" : "❚❚";
+      btn.hidden = !v.paused;
+    }
+
+    slides.forEach(slide => {
+      const v = videoOf(slide);
+      v.addEventListener("play", () => updatePlayBtn(slide));
+      v.addEventListener("pause", () => updatePlayBtn(slide));
+      v.addEventListener("ended", () => { v.currentTime = 0; v.play().catch(() => {}); });
+      slide.querySelector(".feed-playbtn").onclick = () => togglePlay(slide);
+      v.addEventListener("click", () => togglePlay(slide));
+    });
+
+    // Right-side action rail.
+    feed.addEventListener("click", e => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const slide = btn.closest(".feed-slide");
+      const item = list[Number(slide.dataset.index)];
+      const u = MiniAuth.currentUser();
+      const act = btn.dataset.act;
+
+      if (act === "like") {
+        db.likes = db.likes || [];
+        const idx = db.likes.findIndex(l => l.userId === u.id && l.videoId === item.id);
+        if (idx >= 0) { db.likes.splice(idx, 1); item.likes = Math.max(0, (item.likes || 0) - 1); }
+        else { db.likes.push({ userId: u.id, videoId: item.id, at: Date.now() }); item.likes = (item.likes || 0) + 1; }
+        btn.classList.toggle("on", idx < 0);
+        btn.querySelector("span").textContent = item.likes;
+        MiniDB.save();
+      } else if (act === "fav") {
+        const idx = db.favorites.findIndex(f => f.userId === u.id && f.videoId === item.id);
+        if (idx >= 0) db.favorites.splice(idx, 1);
+        else db.favorites.push({ userId: u.id, videoId: item.id, at: Date.now() });
+        btn.classList.toggle("on", idx < 0);
+        MiniDB.save();
+        MiniUI.toast(idx < 0 ? "Saved to favourites ⭐" : "Removed from favourites");
+      } else if (act === "comment") {
+        // Child comments are pre-approved phrases only (no free text, no strangers).
+        MiniUI.modal("Say something nice 💬", `
+          <div class="chips" style="flex-wrap:wrap">
+            ${["😍 Love this!", "🌟 So fun!", "🙌 Thank you!", "🐰 Cute!", "📚 I learned a lot!"].map(t =>
+              `<button class="cat-chip" data-quick="${esc(t)}">${esc(t)}</button>`).join("")}
+          </div>
+          <p class="hint">Comments are reviewed by a parent before they show up.</p>`,
+          [{ label: "Close", value: false, cls: "btn-ghost" }]).then(() => {});
+        setTimeout(() => {
+          document.querySelectorAll("#modal-root [data-quick]").forEach(q => q.onclick = () => {
+            db.comments = db.comments || [];
+            db.comments.push({ id: MiniDB.uid("cm"), videoId: item.id, userId: u.id, text: q.dataset.quick, approved: false, at: Date.now() });
+            item.comments = (item.comments || 0) + 1;
+            MiniDB.save();
+            document.getElementById("modal-root").innerHTML = "";
+            MiniUI.toast("Sent! A parent will check it 💌");
+            MiniRouter.render();
+          });
+        }, 0);
+      } else if (act === "share") {
+        const url = location.href.split("#")[0] + "#/feed?video=" + encodeURIComponent(item.id);
+        if (navigator.share) navigator.share({ title: item.title, url }).catch(() => {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => MiniUI.toast("Link copied 🔗"));
+        else MiniUI.toast("Share link: " + url);
+        item.shares = (item.shares || 0) + 1;
+        MiniDB.save();
+      } else if (act === "profile") {
+        MiniUI.toast("Creator profiles are coming soon 🧑‍🎨");
+      }
+    });
+
+    // Jump to the video from ?video=ID (share link) or the start, then keep position while the page is open.
+    const wanted = (location.hash.split("video=")[1] || "");
+    const startIdx = wanted ? Math.max(0, list.findIndex(v => v.id === decodeURIComponent(wanted))) : 0;
+    requestAnimationFrame(() => {
+      feed.scrollTop = startIdx * feed.clientHeight;
+      activate(startIdx, { force: true });
+    });
+
+    // Preload the next upcoming video's metadata only (no full download).
+    feedCleanup = () => {
+      io.disconnect();
+      document.removeEventListener("keydown", onKey);
+      slides.forEach(unloadSource);
+    };
   });
 
   function listPage(route, title, filterFn, empty) {

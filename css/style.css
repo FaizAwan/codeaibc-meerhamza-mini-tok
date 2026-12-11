@@ -318,14 +318,18 @@ body.feed-open { overflow: hidden; }
 .rail-btn.mini { font-size: 20px; }
 .rail-btn.mini span { font-size: 11px; }
 
-/* Speed pill shown on the feed (top-right) */
-.feed-speed {
+/* Speed pill and sound toggle shown on the feed (top-right) */
+.feed-topbar {
   position: absolute; top: 14px; right: 14px; z-index: 4;
+  display: flex; gap: 8px; align-items: center;
+}
+.feed-speed, .feed-sound {
   padding: 6px 12px; border-radius: 999px; border: none; cursor: pointer;
   background: rgba(0,0,0,.45); color: #fff; font-weight: 800; font-size: 13px;
   backdrop-filter: blur(4px);
 }
-.feed-speed:hover { background: rgba(0,0,0,.6); }
+.feed-speed:hover, .feed-sound:hover { background: rgba(0,0,0,.6); }
+.feed-sound.on { background: var(--mint); color: var(--ink); }
 
 /* Options sheet ("More" button) */
 .sheet-backdrop {

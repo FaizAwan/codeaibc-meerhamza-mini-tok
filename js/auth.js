@@ -7,7 +7,14 @@
     moderator: ["moderator", "settings"],
     admin: ["admin", "moderator", "creator", "parent", "child", "settings"]
   };
-  const HOME = { parent: "#/parent", child: "#/feed", creator: "#/creator", moderator: "#/moderator", admin: "#/admin" };
+  // Real dashboard routes, one per role. Login and guards always send users here.
+  const HOME = {
+    child: "#/child/dashboard",
+    parent: "#/parent/dashboard",
+    creator: "#/creator/dashboard",
+    moderator: "#/moderator/dashboard",
+    admin: "#/admin/dashboard"
+  };
 
   async function sha256(text) {
     const data = new TextEncoder().encode(text);
@@ -25,11 +32,11 @@
     return !!u && (PERMS[u.role] || []).includes(perm);
   }
 
-  function homeFor(role) { return HOME[role] || "#/"; }
+  function homeFor(role) { return HOME[role] || "#/login"; }
 
   async function login(email, password) {
     const db = MiniDB.get();
-    const user = db.users.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
+    const user = db.users.find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
     if (!user) return { ok: false, error: "No account found with that email." };
     const hashed = await sha256(password);
     const matches = user.passwordHash ? user.passwordHash === hashed : user.password === password;
@@ -68,7 +75,7 @@
 
   async function resetPassword(email, newPassword) {
     const db = MiniDB.get();
-    const user = db.users.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
+    const user = db.users.find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
     if (!user) return { ok: false, error: "No account found with that email." };
     user.passwordHash = await sha256(newPassword);
     delete user.password;
@@ -85,5 +92,5 @@
     return !!user && user.pin === pin;
   }
 
-  window.MiniAuth = { sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin, PERMS };
+  window.MiniAuth = { sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin, PERMS, HOME };
 })();

@@ -27,13 +27,17 @@
     else render();
   }
 
+  function notFound(root) {
+    root.innerHTML = `<div class="container-kid empty">
+      <div class="big">🧭</div><h2>Page not found</h2>
+      <p>This page does not exist. Let's get you back home.</p>
+      <a class="btn btn-sky" href="#/" data-go="#/">🏠 Back to home</a></div>`;
+  }
+
   function render() {
-    const hit = match(location.hash);
     const root = app();
-    if (!hit) {
-      root.innerHTML = `<div class="container-kid empty"><div class="big">🧭</div><h2>Page not found</h2><p><a class="btn" href="#/">Back to home</a></p></div>`;
-      return;
-    }
+    const hit = match(location.hash);
+    if (!hit) { notFound(root); return; }
     const { route: r, params } = hit;
     const user = MiniAuth.currentUser();
     if (r.opts.guest && user) { location.hash = MiniAuth.homeFor(user.role); return; }
@@ -51,11 +55,14 @@
       r.render(wrap, params);
     } catch (err) {
       console.error(err);
-      wrap.innerHTML = `<div class="container-kid empty"><div class="big">🙈</div><p>Something went wrong on this page.</p></div>`;
+      wrap.innerHTML = `<div class="container-kid empty"><div class="big">🙈</div>
+        <p>Something went wrong on this page.</p>
+        <a class="btn btn-sky" href="#/" data-go="#/">🏠 Back to home</a></div>`;
     }
     window.scrollTo(0, 0);
+    const current = "#" + (location.hash.slice(1) || "/");
     document.querySelectorAll("[data-nav]").forEach(a => {
-      a.classList.toggle("active", a.getAttribute("href") === "#" + (r.pattern === "" ? "/" : location.hash.slice(1)));
+      a.classList.toggle("active", a.getAttribute("href") === current);
     });
   }
 

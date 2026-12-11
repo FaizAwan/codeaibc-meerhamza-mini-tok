@@ -9,9 +9,10 @@
       ${inner}</div></div>`;
   }
 
-  function err(el, msg) {
-    const box = el.querySelector("#auth-err");
-    if (box) { box.textContent = msg; box.className = "error-text"; }
+  function setErr(box, msg) {
+    if (!box) return;
+    box.textContent = msg || "";
+    box.className = msg ? "error-text" : "";
   }
 
   R("login", { guest: true }, (el) => {
@@ -20,14 +21,15 @@
         <h2>Welcome back 👋</h2>
         <p class="sub">Log in to continue your adventure</p>
         <div class="tabs" role="tablist">
-          <button class="active" data-tab="login">Log in</button>
-          <button data-tab="register">Create account</button>
+          <button type="button" class="active" data-tab="login">Log in</button>
+          <button type="button" data-tab="register">Create account</button>
         </div>
         <form id="login-form" novalidate>
           <div class="field"><label for="le">Email</label><input class="input" id="le" type="email" autocomplete="username" required></div>
           <div class="field"><label for="lp">Password</label><input class="input" id="lp" type="password" autocomplete="current-password" required></div>
-          <p id="auth-err"></p>
-          <button class="btn btn-sky" style="width:100%" type="submit">Log in ✨</button>
+          <p id="auth-err" role="alert"></p>
+          <button class="btn btn-sky" id="login-btn" style="width:100%" type="submit">Log in ✨</button>
+          <p class="hint" style="margin-top:12px">Demo parent: parent@minitok.app / Parent#123</p>
         </form>
         <form id="reg-form" novalidate style="display:none">
           <div class="field"><label for="rn">Full name</label><input class="input" id="rn" required></div>
@@ -37,8 +39,8 @@
             <select class="input" id="rr"><option value="parent">Parent</option><option value="creator">Content creator</option></select></div>
           <div class="field"><label for="rpin">Parent PIN (4 digits)</label><input class="input" id="rpin" inputmode="numeric" pattern="\\d{4}" maxlength="4"></div>
           <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="rterms" required> I accept the <a href="#/terms">Terms</a> and <a href="#/privacy">Privacy Policy</a></label>
-          <p id="auth-err2" style="margin-top:10px"></p>
-          <button class="btn btn-mint" style="width:100%" type="submit">Create account 🌈</button>
+          <p id="auth-err2" role="alert" style="margin-top:10px"></p>
+          <button class="btn btn-mint" id="reg-btn" style="width:100%" type="submit">Create account 🌈</button>
         </form>
         <p style="text-align:center;margin-top:14px"><a href="#/forgot">Forgot password?</a></p>
       </div>`);
@@ -52,15 +54,25 @@
 
     el.querySelector("#login-form").addEventListener("submit", async e => {
       e.preventDefault();
+      const errBox = el.querySelector("#auth-err");
       const email = el.querySelector("#le").value.trim();
       const pw = el.querySelector("#lp").value;
-      if (!email || !pw) return err(el, "Please fill in both fields.");
-      const btn = e.submitter; btn.disabled = true;
-      const res = await MiniAuth.login(email, pw);
+      if (!email || !pw) return setErr(errBox, "Please enter your email and password.");
+      const btn = el.querySelector("#login-btn");
+      btn.disabled = true;
+      btn.textContent = "Logging in…";
+      let res;
+      try {
+        res = await MiniAuth.login(email, pw);
+      } catch (ex) {
+        res = { ok: false, error: "Something went wrong. Please try again." };
+      }
       btn.disabled = false;
-      if (!res.ok) return err(el, res.error);
+      btn.textContent = "Log in ✨";
+      if (!res.ok) return setErr(errBox, res.error);
+      setErr(errBox, "");
       MiniUI.toast("Welcome back, " + res.user.name + "! 🎉");
-      location.hash = MiniAuth.homeFor(res.user.role);
+      MiniRouter.go(MiniAuth.homeFor(res.user.role));
     });
 
     el.querySelector("#reg-form").addEventListener("submit", async e => {
@@ -71,13 +83,13 @@
       const role = el.querySelector("#rr").value;
       const pin = el.querySelector("#rpin").value.trim();
       const box = el.querySelector("#auth-err2");
-      if (password.length < 8) { box.textContent = "Password must be at least 8 characters."; box.className = "error-text"; return; }
-      if (pin && !/^\d{4}$/.test(pin)) { box.textContent = "PIN must be exactly 4 digits."; box.className = "error-text"; return; }
+      if (password.length < 8) return setErr(box, "Password must be at least 8 characters.");
+      if (pin && !/^\d{4}$/.test(pin)) return setErr(box, "PIN must be exactly 4 digits.");
       const res = await MiniAuth.register({ name, email, password, role, pin: pin || null });
-      if (!res.ok) { box.textContent = res.error; box.className = "error-text"; return; }
+      if (!res.ok) return setErr(box, res.error);
       await MiniAuth.login(email, password);
       MiniUI.toast("Account created! Welcome to MiniTok 🌈");
-      location.hash = MiniAuth.homeFor(role);
+      MiniRouter.go(MiniAuth.homeFor(role));
     });
   });
 
@@ -97,7 +109,7 @@
       const email = el.querySelector("#fe").value.trim();
       const exists = MiniDB.get().users.some(u => u.email.toLowerCase() === email.toLowerCase());
       if (!exists) return MiniUI.toast("No account found with that email.", "error");
-      location.hash = "#/reset?email=" + encodeURIComponent(email);
+      MiniRouter.go("#/reset?email=" + encodeURIComponent(email));
     });
   });
 
@@ -110,19 +122,20 @@
         <form id="rs">
           <div class="field"><label for="np">New password (min 8 characters)</label><input class="input" id="np" type="password" minlength="8" required></div>
           <div class="field"><label for="np2">Confirm password</label><input class="input" id="np2" type="password" minlength="8" required></div>
-          <p id="auth-err"></p>
+          <p id="auth-err" role="alert"></p>
           <button class="btn btn-mint" style="width:100%" type="submit">Save password</button>
         </form>
       </div>`);
     el.querySelector("#rs").addEventListener("submit", async e => {
       e.preventDefault();
+      const errBox = el.querySelector("#auth-err");
       const a = el.querySelector("#np").value, b = el.querySelector("#np2").value;
-      if (a.length < 8) return err(el, "Password must be at least 8 characters.");
-      if (a !== b) return err(el, "Passwords do not match.");
+      if (a.length < 8) return setErr(errBox, "Password must be at least 8 characters.");
+      if (a !== b) return setErr(errBox, "Passwords do not match.");
       const res = await MiniAuth.resetPassword(email, a);
-      if (!res.ok) return err(el, res.error);
+      if (!res.ok) return setErr(errBox, res.error);
       MiniUI.toast("Password updated! You can log in now. ✅");
-      location.hash = "#/login";
+      MiniRouter.go("#/login");
     });
   });
 })();

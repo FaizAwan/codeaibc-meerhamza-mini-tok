@@ -30,7 +30,7 @@
   ];
 
   const SAMPLE_USERS = [
-    { id: "u_admin", name: "Super Admin", email: "admin@minitok.app", password: "Admin#12345", role: "super_admin", verified: true, created: Date.now() - 86400000 * 40 },
+    { id: "u_admin", name: "Super Admin", email: "admin@minitok.app", username: "admin", password: "admin", role: "super_admin", verified: true, created: Date.now() - 86400000 * 40 },
     { id: "u_mod", name: "Moderator Mia", email: "mod@minitok.app", password: "Mod#12345", role: "moderator", verified: true, created: Date.now() - 86400000 * 30 },
     { id: "u_parent", name: "Parent Sam", email: "parent@minitok.app", password: "Parent#123", role: "parent", verified: true, created: Date.now() - 86400000 * 20, pin: "1234" },
     { id: "u_creator", name: "Creator Cleo", email: "creator@minitok.app", password: "Creator#123", role: "creator", verified: true, created: Date.now() - 86400000 * 15 }
@@ -74,24 +74,49 @@
   let db = null;
 
   // Upgrades older saved data in place so existing records and logins keep working.
+  // The seeded Super Admin account is reused (never duplicated): username "admin", password "admin", role super_admin.
   function migrate(d) {
     const base = freshDb();
     Object.keys(base).forEach(k => { if (d[k] === undefined) d[k] = base[k]; });
+    if (!Array.isArray(d.users)) d.users = [];
+
+    // Find the Super Admin: by the known email, or any existing super_admin, or the old "admin" role.
+    let sa = d.users.find(u => u.email && u.email.toLowerCase() === "admin@minitok.app")
+      || d.users.find(u => u.role === "super_admin")
+      || d.users.find(u => u.role === "admin");
+    if (!sa) {
+      sa = { ...SAMPLE_USERS[0], created: Date.now() };
+      d.users.unshift(sa);
+    }
+    sa.role = "super_admin";
+    sa.username = "admin";
+    sa.verified = true;
+    sa.suspended = false;
+    sa.password = "admin"; // plain value; auth.js hashes it on the first successful login
+    delete sa.passwordHash;
+
+    // Guarantee exactly one Super Admin account with the username "admin": demote duplicates.
     d.users.forEach(u => {
-      if (u.email === "admin@minitok.app" && u.role === "admin") u.role = "super_admin";
+      if (u !== sa && u.username === "admin") delete u.username;
+      if (u !== sa && u.role === "super_admin") u.role = "admin";
       if (u.suspended === undefined) u.suspended = false;
     });
+
     // Keep Super Admin permissions complete even if older data was saved without them.
+    d.rolePerms = d.rolePerms || {};
     d.rolePerms.super_admin = DEFAULT_ROLE_PERMS.super_admin.slice();
+    Object.keys(DEFAULT_ROLE_PERMS).forEach(r => {
+      if (!Array.isArray(d.rolePerms[r])) d.rolePerms[r] = DEFAULT_ROLE_PERMS[r].slice();
+    });
     return d;
   }
 
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      db = raw ? migrate(JSON.parse(raw)) : freshDb();
+      db = raw ? migrate(JSON.parse(raw)) : migrate(freshDb());
     } catch (e) {
-      db = freshDb();
+      db = migrate(freshDb());
     }
     return db;
   }
@@ -118,12 +143,12 @@
   }
 
   function reset() {
-    db = freshDb();
+    db = migrate(freshDb());
     save();
   }
 
   load();
-  if (!db.settings) { db = freshDb(); save(); }
+  save();
 
   window.MiniDB = {
     get: () => db,

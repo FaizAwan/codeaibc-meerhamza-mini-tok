@@ -6,6 +6,8 @@
   function publicNav(active) {
     const links = [["#/", "Home"], ["#/explore", "Explore"], ["#/categories", "Categories"], ["#/about", "About"], ["#/safety", "Safety"], ["#/parent-guide", "Parent Guide"], ["#/contact", "Contact"]];
     const user = MiniAuth.currentUser();
+    // Super Admin gets a dedicated navigation entry to the master control dashboard.
+    if (user && MiniAuth.isSuperAdmin(user)) links.push(["#/master/dashboard", "Super Admin"]);
     const cta = user
       ? `<a class="btn btn-mint btn-sm" href="${MiniAuth.homeFor(user.role)}">My Dashboard</a>`
       : `<a class="btn btn-sky btn-sm" href="#/login">Log in / Join</a>`;

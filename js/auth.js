@@ -44,10 +44,18 @@
 
   function homeFor(role) { return HOME[role] || "#/login"; }
 
-  async function login(email, password) {
+  // Accepts either the email address or the username (e.g. "admin").
+  function findAccount(identifier) {
+    const key = String(identifier || "").trim().toLowerCase();
+    return MiniDB.get().users.find(u =>
+      u.email.toLowerCase() === key || (u.username && u.username.toLowerCase() === key)
+    );
+  }
+
+  async function login(identifier, password) {
     const db = MiniDB.get();
-    const user = db.users.find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
-    if (!user) return { ok: false, error: "No account found with that email." };
+    const user = findAccount(identifier);
+    if (!user) return { ok: false, error: "No account found with that username or email." };
     if (user.suspended) return { ok: false, error: "This account is suspended. Please contact the platform owner." };
     const hashed = await sha256(password);
     const matches = user.passwordHash ? user.passwordHash === hashed : user.password === password;
@@ -105,6 +113,6 @@
 
   window.MiniAuth = {
     sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin,
-    isSuperAdmin, perms, ROLE_LABEL, HOME
+    isSuperAdmin, perms, findAccount, ROLE_LABEL, HOME
   };
 })();

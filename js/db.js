@@ -17,16 +17,17 @@
     { id: "sports", name: "Sports and Activities", icon: "⚽" }
   ];
 
+  // thumbImg: a front thumbnail image URL. Empty string means "use the emoji thumb".
   const SAMPLE_VIDEOS = [
-    { id: "v1", title: "Happy Bunny Hops", category: "animals", age: 3, status: "published", creatorId: "u_admin", views: 128, watch: 940, desc: "A little bunny learns to hop.", thumb: "🐰", url: "" },
-    { id: "v2", title: "Count to Ten Dance", category: "numbers", age: 4, status: "published", creatorId: "u_admin", views: 210, watch: 1500, desc: "Dance and count from 1 to 10.", thumb: "🔢", url: "" },
-    { id: "v3", title: "Twinkle Little Star", category: "nursery", age: 2, status: "published", creatorId: "u_admin", views: 340, watch: 2600, desc: "A classic nursery rhyme.", thumb: "⭐", url: "" },
-    { id: "v4", title: "ABC Adventure", category: "abc", age: 3, status: "published", creatorId: "u_admin", views: 95, watch: 700, desc: "Learn letters with friends.", thumb: "🔤", url: "" },
-    { id: "v5", title: "Rainbow Drawing Fun", category: "drawing", age: 5, status: "published", creatorId: "u_admin", views: 60, watch: 410, desc: "Draw a colourful rainbow.", thumb: "🎨", url: "" },
-    { id: "v6", title: "Why is the Sky Blue?", category: "science", age: 6, status: "published", creatorId: "u_admin", views: 74, watch: 520, desc: "Simple science for curious minds.", thumb: "🔬", url: "" },
-    { id: "v7", title: "The Brave Little Turtle", category: "stories", age: 4, status: "published", creatorId: "u_admin", views: 180, watch: 1300, desc: "A bedtime story.", thumb: "🐢", url: "" },
-    { id: "v8", title: "Silly Penguin Slide", category: "funny", age: 3, status: "published", creatorId: "u_admin", views: 255, watch: 1800, desc: "Penguins love to slide!", thumb: "🐧", url: "" },
-    { id: "v9", title: "Glowing Pumpkin Fairy", category: "fairy", age: 5, status: "pending", creatorId: "u_admin", views: 0, watch: 0, desc: "A fairy tale awaiting review.", thumb: "🧚", url: "" }
+    { id: "v1", title: "Happy Bunny Hops", category: "animals", age: 3, status: "published", creatorId: "u_admin", views: 128, watch: 940, desc: "A little bunny learns to hop.", thumb: "🐰", thumbImg: "https://picsum.photos/seed/minitok-bunny/360/480", url: "" },
+    { id: "v2", title: "Count to Ten Dance", category: "numbers", age: 4, status: "published", creatorId: "u_admin", views: 210, watch: 1500, desc: "Dance and count from 1 to 10.", thumb: "🔢", thumbImg: "https://picsum.photos/seed/minitok-count/360/480", url: "" },
+    { id: "v3", title: "Twinkle Little Star", category: "nursery", age: 2, status: "published", creatorId: "u_admin", views: 340, watch: 2600, desc: "A classic nursery rhyme.", thumb: "⭐", thumbImg: "https://picsum.photos/seed/minitok-star/360/480", url: "" },
+    { id: "v4", title: "ABC Adventure", category: "abc", age: 3, status: "published", creatorId: "u_admin", views: 95, watch: 700, desc: "Learn letters with friends.", thumb: "🔤", thumbImg: "https://picsum.photos/seed/minitok-abc/360/480", url: "" },
+    { id: "v5", title: "Rainbow Drawing Fun", category: "drawing", age: 5, status: "published", creatorId: "u_admin", views: 60, watch: 410, desc: "Draw a colourful rainbow.", thumb: "🎨", thumbImg: "https://picsum.photos/seed/minitok-rainbow/360/480", url: "" },
+    { id: "v6", title: "Why is the Sky Blue?", category: "science", age: 6, status: "published", creatorId: "u_admin", views: 74, watch: 520, desc: "Simple science for curious minds.", thumb: "🔬", thumbImg: "https://picsum.photos/seed/minitok-sky/360/480", url: "" },
+    { id: "v7", title: "The Brave Little Turtle", category: "stories", age: 4, status: "published", creatorId: "u_admin", views: 180, watch: 1300, desc: "A bedtime story.", thumb: "🐢", thumbImg: "https://picsum.photos/seed/minitok-turtle/360/480", url: "" },
+    { id: "v8", title: "Silly Penguin Slide", category: "funny", age: 3, status: "published", creatorId: "u_admin", views: 255, watch: 1800, desc: "Penguins love to slide!", thumb: "🐧", thumbImg: "https://picsum.photos/seed/minitok-penguin/360/480", url: "" },
+    { id: "v9", title: "Glowing Pumpkin Fairy", category: "fairy", age: 5, status: "pending", creatorId: "u_admin", views: 0, watch: 0, desc: "A fairy tale awaiting review.", thumb: "🧚", thumbImg: "https://picsum.photos/seed/minitok-fairy/360/480", url: "" }
   ];
 
   const SAMPLE_USERS = [
@@ -79,6 +80,16 @@
     const base = freshDb();
     Object.keys(base).forEach(k => { if (d[k] === undefined) d[k] = base[k]; });
     if (!Array.isArray(d.users)) d.users = [];
+
+    // Give older saved videos a thumbnail image if they do not have one yet (never overwrites an existing one).
+    if (Array.isArray(d.videos)) {
+      d.videos.forEach(v => {
+        if (v.thumbImg === undefined) {
+          const sample = SAMPLE_VIDEOS.find(s => s.id === v.id);
+          v.thumbImg = sample ? sample.thumbImg : "";
+        }
+      });
+    }
 
     // Find the Super Admin: by the known email, or any existing super_admin, or the old "admin" role.
     let sa = d.users.find(u => u.email && u.email.toLowerCase() === "admin@minitok.app")

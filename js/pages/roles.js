@@ -36,6 +36,13 @@
     MiniRouter.render();
   }
 
+  // Thumbnail preview shown inside tables and review cards.
+  function thumbPreview(v) {
+    return v.thumbImg
+      ? `<img src="${esc(v.thumbImg)}" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover">`
+      : `<span style="font-size:22px">${esc(v.thumb || "🎬")}</span>`;
+  }
+
   // ---------- CREATOR ----------
   const CR = "creator";
   page(CR, "creator/dashboard", "Creator Studio", "Your videos and how they are doing", (b, user) => {
@@ -60,7 +67,7 @@
     MiniCharts.bar("cr-chart", mine.map(v => v.title), mine.map(v => v.views || 0), "Views");
   });
 
-  page(CR, "creator/upload", "Upload video", "Add a new video for review", (b, user) => {
+  page(CR, "creator/upload", "Upload video", "Add a new video and its front thumbnail", (b, user) => {
     b.innerHTML = `
       <form class="card" id="up-form" style="max-width:560px">
         <div class="field"><label for="ut">Title</label><input class="input" id="ut" required></div>
@@ -68,18 +75,31 @@
           <select class="input" id="uc">${MiniDB.CATEGORIES.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
         <div class="field"><label for="ua">Suitable age</label><input class="input" id="ua" type="number" min="2" max="12" value="4" required></div>
         <div class="field"><label for="ud">Description</label><textarea class="input" id="ud"></textarea></div>
-        <div class="field"><label for="uth">Thumbnail emoji</label><input class="input" id="uth" value="🎬" maxlength="4"></div>
+        <div class="field"><label for="uti">Thumbnail image URL (optional)</label><input class="input" id="uti" type="url" placeholder="https://example.com/thumb.jpg"></div>
+        <div class="field"><label for="uth">Fallback emoji</label><input class="input" id="uth" value="🎬" maxlength="4"></div>
+        <div id="up-preview" class="hint" style="margin-bottom:12px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-mint" type="submit" name="act" value="submit">Submit for review</button>
           <button class="btn btn-ghost" type="button" id="up-draft">Save draft</button>
         </div>
       </form>`;
+
+    // Live preview of the thumbnail as the creator types the URL.
+    const urlInput = b.querySelector("#uti");
+    urlInput.addEventListener("input", () => {
+      const u = urlInput.value.trim();
+      b.querySelector("#up-preview").innerHTML = u
+        ? `<img src="${esc(u)}" alt="Thumbnail preview" style="width:120px;height:160px;object-fit:cover;border-radius:14px;box-shadow:var(--shadow)">`
+        : "";
+    });
+
     const save = status => {
       const title = b.querySelector("#ut").value.trim();
       if (!title) return MiniUI.toast("Please add a title.", "error");
       MiniDB.get().videos.push({
         id: MiniDB.uid("v"), title, category: b.querySelector("#uc").value, age: Number(b.querySelector("#ua").value),
-        status, creatorId: user.id, views: 0, watch: 0, desc: b.querySelector("#ud").value.trim(), thumb: b.querySelector("#uth").value || "🎬", url: ""
+        status, creatorId: user.id, views: 0, watch: 0, desc: b.querySelector("#ud").value.trim(),
+        thumb: b.querySelector("#uth").value || "🎬", thumbImg: urlInput.value.trim(), url: ""
       });
       MiniDB.audit("video_uploaded", title, user.id);
       MiniDB.save();
@@ -94,7 +114,7 @@
     page(CR, route, title, sub, (b, user) => {
       const list = MiniDash.ownVideos(user.id).filter(v => !status || v.status === status);
       b.innerHTML = MiniDash.table([
-        { label: "Video", render: v => MiniDash.videoRow(v) },
+        { label: "Video", render: v => `<div style="display:flex;align-items:center;gap:12px">${thumbPreview(v)}${MiniDash.videoRow(v)}</div>` },
         { label: "Status", render: v => MiniUI.statusBadge(v.status) },
         { label: "Views", render: v => v.views || 0 },
         { label: "Age", render: v => v.age + "+" }
@@ -145,7 +165,7 @@
 
   function reviewRows(list) {
     return MiniDash.table([
-      { label: "Video", render: v => MiniDash.videoRow(v) },
+      { label: "Video", render: v => `<div style="display:flex;align-items:center;gap:12px">${thumbPreview(v)}${MiniDash.videoRow(v)}</div>` },
       { label: "Status", render: v => MiniUI.statusBadge(v.status) },
       { label: "Age", render: v => v.age + "+" },
       { label: "Actions", render: v => `<div class="row-actions">
@@ -167,7 +187,8 @@
   page(MO, "moderator/review", "Review video", "Check each video before it goes live", (b) => {
     const next = videosBy("pending")[0];
     b.innerHTML = next
-      ? `<div class="card" style="max-width:520px;text-align:center"><div style="font-size:64px">${esc(next.thumb || "🎬")}</div>
+      ? `<div class="card" style="max-width:520px;text-align:center">
+          <div style="width:180px;height:240px;margin:0 auto 12px;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,var(--sky),var(--lavender));display:flex;align-items:center;justify-content:center;font-size:64px">${next.thumbImg ? `<img src="${esc(next.thumbImg)}" alt="${esc(next.title)} thumbnail" style="width:100%;height:100%;object-fit:cover">` : esc(next.thumb || "🎬")}</div>
           <h2>${esc(next.title)}</h2><p class="hint">${esc(MiniDB.catName(next.category))} · ${next.age}+</p><p>${esc(next.desc || "")}</p>
           <div style="display:flex;gap:8px;justify-content:center"><button class="btn btn-mint" data-approve="${next.id}">Approve</button>
           <button class="btn btn-danger" data-reject="${next.id}">Reject</button></div></div>`
@@ -237,7 +258,7 @@
 
   page(AD, "admin/content", "Content", "All videos", (b) => {
     b.innerHTML = MiniDash.table([
-      { label: "Video", render: v => MiniDash.videoRow(v) },
+      { label: "Video", render: v => `<div style="display:flex;align-items:center;gap:12px">${thumbPreview(v)}${MiniDash.videoRow(v)}</div>` },
       { label: "Status", render: v => MiniUI.statusBadge(v.status) },
       { label: "Views", render: v => v.views || 0 }
     ], MiniDB.get().videos, "No videos.");

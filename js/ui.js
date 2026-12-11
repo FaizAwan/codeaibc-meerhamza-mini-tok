@@ -69,13 +69,20 @@
     return `<span class="${map[s] || "badge"}">${esc(s)}</span>`;
   }
 
+  // Thumbnail image if the video has one, otherwise the emoji. Used by every video card.
+  function thumbHtml(v) {
+    if (v.thumbImg) {
+      return `<img src="${esc(v.thumbImg)}" alt="${esc(v.title)} thumbnail" loading="lazy" onerror="this.remove()">`;
+    }
+    return `<span>${esc(v.thumb || "🎬")}</span>`;
+  }
+
   function videoCard(v) {
-    const thumb = v.thumbImg ? `<img src="${esc(v.thumbImg)}" alt="">` : `<span>${esc(v.thumb || "🎬")}</span>`;
     return `<div class="video-card" data-open="${esc(v.id)}" tabindex="0" role="button" aria-label="Play ${esc(v.title)}">
-      <div class="thumb">${thumb}<span class="badge" style="position:absolute;top:8px;left:8px">${v.age}+</span></div>
+      <div class="thumb">${thumbHtml(v)}<span class="badge" style="position:absolute;top:8px;left:8px">${v.age}+</span></div>
       <div class="video-meta"><h4>${esc(v.title)}</h4><p>${esc(MiniDB.catName(v.category))} · ${v.views || 0} views</p></div>
     </div>`;
   }
 
-  window.MiniUI = { esc, toast, modal, confirmDialog, paginate, pagerHtml, fmtDate, fmtMin, statusBadge, videoCard };
+  window.MiniUI = { esc, toast, modal, confirmDialog, paginate, pagerHtml, fmtDate, fmtMin, statusBadge, videoCard, thumbHtml };
 })();

@@ -2,6 +2,16 @@
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
+  const SPEEDS = [0.5, 1, 1.5, 2];
+  const FEED_PREF_KEY = "minitok_feed_prefs";
+
+  function feedPrefs() {
+    try { return Object.assign({ sound: false, speedIdx: 1 }, JSON.parse(localStorage.getItem(FEED_PREF_KEY)) || {}); }
+    catch (e) { return { sound: false, speedIdx: 1 }; }
+  }
+  function saveFeedPrefs(p) {
+    try { localStorage.setItem(FEED_PREF_KEY, JSON.stringify(p)); } catch (e) { /* storage blocked */ }
+  }
 
   function myChild(user) {
     const db = MiniDB.get();
@@ -83,9 +93,14 @@
     const db = MiniDB.get();
     const isLiked = id => (db.likes || []).some(l => l.userId === user.id && l.videoId === id);
     const isFav = id => db.favorites.some(f => f.userId === user.id && f.videoId === id);
+    const prefs = feedPrefs();
 
     el.innerHTML = `
       <div class="feed" id="feed" tabindex="0" aria-label="Video feed. Use arrow keys to change video.">
+        <div class="feed-topbar">
+          <button class="feed-sound ${prefs.sound ? "on" : ""}" id="feed-sound" aria-label="Toggle sound">${prefs.sound ? "🔊 Sound on" : "🔇 Sound off"}</button>
+          <button class="feed-speed" id="feed-speed" aria-label="Playback speed">${SPEEDS[prefs.speedIdx]}x</button>
+        </div>
         ${list.map((v, i) => `
         <section class="feed-slide" data-index="${i}" data-id="${esc(v.id)}">
           <div class="feed-media">
@@ -117,7 +132,7 @@
             <button class="rail-btn" data-act="comment" aria-label="Comments">💬<span>${v.comments || 0}</span></button>
             <button class="rail-btn ${isFav(v.id) ? "on" : ""}" data-act="fav" aria-label="Favorite">⭐<span>Save</span></button>
             <button class="rail-btn" data-act="share" aria-label="Share">↗️<span>Share</span></button>
-            <button class="rail-btn" data-act="profile" aria-label="Creator profile">👤<span>Creator</span></button>
+            <button class="rail-btn" data-act="more" aria-label="More options">⋯<span>More</span></button>
           </div>
         </section>`).join("")}
       </div>
@@ -127,13 +142,21 @@
     const slides = Array.from(feed.querySelectorAll(".feed-slide"));
     let active = 0;
     let lastSwitch = 0;
+    let speedIdx = prefs.speedIdx;
+    let soundOn = prefs.sound;
 
     function videoOf(slide) { return slide.querySelector("video"); }
+
+    function applyFeedPrefsToVideo(v) {
+      v.playbackRate = SPEEDS[speedIdx];
+      v.muted = !soundOn;
+    }
 
     // Load the source only when a slide is near the viewport (current or next). Unload distant ones.
     function ensureSource(slide) {
       const v = videoOf(slide);
       if (v.dataset.src && !v.src) { v.src = v.dataset.src; }
+      applyFeedPrefsToVideo(v);
     }
     function unloadSource(slide) {
       const v = videoOf(slide);
@@ -171,7 +194,7 @@
       const loader = cur.querySelector(".feed-loader");
       if (curVid.src) {
         loader.style.display = "flex";
-        curVid.muted = false;
+        applyFeedPrefsToVideo(curVid);
         const playPromise = curVid.play();
         if (playPromise && playPromise.catch) {
           playPromise.catch(() => {
@@ -237,12 +260,13 @@
       if (Math.abs(dy) > 50) step(dy < 0 ? 1 : -1);
     });
 
-    // Keyboard: arrows, space to play/pause.
+    // Keyboard: arrows, space to play/pause, M for sound.
     const onKey = e => {
       if (!document.getElementById("feed")) { document.removeEventListener("keydown", onKey); return; }
       if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); step(1); }
       else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); step(-1); }
       else if (e.key === " ") { e.preventDefault(); togglePlay(slides[active]); }
+      else if (e.key === "m" || e.key === "M") { e.preventDefault(); toggleSound(); }
     };
     document.addEventListener("keydown", onKey);
 
@@ -259,6 +283,28 @@
       btn.hidden = !v.paused;
     }
 
+    function toggleSound() {
+      soundOn = !soundOn;
+      prefs.sound = soundOn;
+      saveFeedPrefs(prefs);
+      slides.forEach(s => applyFeedPrefsToVideo(videoOf(s)));
+      const btn = el.querySelector("#feed-sound");
+      btn.classList.toggle("on", soundOn);
+      btn.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+    }
+
+    function cycleSpeed() {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      prefs.speedIdx = speedIdx;
+      saveFeedPrefs(prefs);
+      slides.forEach(s => applyFeedPrefsToVideo(videoOf(s)));
+      el.querySelector("#feed-speed").textContent = SPEEDS[speedIdx] + "x";
+      MiniUI.toast("Speed " + SPEEDS[speedIdx] + "x");
+    }
+
+    el.querySelector("#feed-sound").onclick = e => { e.stopPropagation(); toggleSound(); };
+    el.querySelector("#feed-speed").onclick = e => { e.stopPropagation(); cycleSpeed(); };
+
     slides.forEach(slide => {
       const v = videoOf(slide);
       v.addEventListener("play", () => updatePlayBtn(slide));
@@ -268,7 +314,62 @@
       v.addEventListener("click", () => togglePlay(slide));
     });
 
-    // Right-side action rail.
+    // Options sheet (More): report, not interested, copy link, download info.
+    function openMoreSheet(item) {
+      const root = document.getElementById("modal-root");
+      root.innerHTML = `
+        <div class="sheet-backdrop" id="sheet-bg">
+          <div class="sheet" role="dialog" aria-modal="true" aria-label="More options">
+            <div class="sheet-handle"></div>
+            <h3>${esc(item.title)}</h3>
+            <button class="sheet-row" data-sheet="report"><span class="ic">🚩</span>Report video<span class="hint">Tell a grown-up</span></button>
+            <button class="sheet-row" data-sheet="notinterested"><span class="ic">🙅</span>Not interested<span class="hint">Show me less like this</span></button>
+            <div class="sheet-divider"></div>
+            <button class="sheet-row" data-sheet="copy"><span class="ic">🔗</span>Copy link</button>
+            <button class="sheet-row" data-sheet="info"><span class="ic">ℹ️</span>Download info</button>
+            <div class="sheet-divider"></div>
+            <button class="sheet-row danger" data-sheet="cancel"><span class="ic">✖️</span>Cancel</button>
+          </div>
+        </div>`;
+
+      const close = () => { root.innerHTML = ""; };
+      const bg = document.getElementById("sheet-bg");
+      bg.addEventListener("click", e => { if (e.target === bg) close(); });
+
+      root.querySelectorAll("[data-sheet]").forEach(btn => btn.onclick = () => {
+        const act = btn.dataset.sheet;
+        const u = MiniAuth.currentUser();
+        if (act === "report") {
+          db.reports = db.reports || [];
+          db.reports.unshift({ id: MiniDB.uid("rp"), type: "video", videoId: item.id, userId: u.id, message: "Child reported: " + item.title, status: "open", at: Date.now() });
+          MiniDB.save();
+          close();
+          MiniUI.toast("Thanks for telling us 🚩 A grown-up will check it.");
+        } else if (act === "notinterested") {
+          db.blockedVideos = db.blockedVideos || [];
+          if (!db.blockedVideos.includes(item.id)) db.blockedVideos.push(item.id);
+          MiniDB.save();
+          close();
+          MiniUI.toast("Got it! You will see less like this 🙅");
+        } else if (act === "copy") {
+          const url = location.href.split("#")[0] + "#/feed?video=" + encodeURIComponent(item.id);
+          close();
+          if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => MiniUI.toast("Link copied 🔗"), () => MiniUI.toast("Link: " + url));
+          else MiniUI.toast("Link: " + url);
+        } else if (act === "info") {
+          close();
+          MiniUI.modal("Video info ℹ️", `
+            <p><strong>${esc(item.title)}</strong></p>
+            <p class="hint">${esc(MiniDB.catName(item.category))} · Ages ${item.age}+</p>
+            <p>${esc(item.desc || "No description yet.")}</p>
+            <p class="hint">Downloads are turned off for children. Ask a grown-up if you want a copy.</p>`);
+        } else {
+          close();
+        }
+      });
+    }
+
+    // Right-side action rail and top bar.
     feed.addEventListener("click", e => {
       const btn = e.target.closest("[data-act]");
       if (!btn) return;
@@ -319,8 +420,8 @@
         else MiniUI.toast("Share link: " + url);
         item.shares = (item.shares || 0) + 1;
         MiniDB.save();
-      } else if (act === "profile") {
-        MiniUI.toast("Creator profiles are coming soon 🧑‍🎨");
+      } else if (act === "more") {
+        openMoreSheet(item);
       }
     });
 

@@ -1,0 +1,89 @@
+/* Authentication, sessions, roles and PIN protection (demo: hashed with SHA-256 in-browser). */
+(function () {
+  const PERMS = {
+    parent: ["parent", "child", "settings"],
+    child: ["child"],
+    creator: ["creator", "settings"],
+    moderator: ["moderator", "settings"],
+    admin: ["admin", "moderator", "creator", "parent", "child", "settings"]
+  };
+  const HOME = { parent: "#/parent", child: "#/feed", creator: "#/creator", moderator: "#/moderator", admin: "#/admin" };
+
+  async function sha256(text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function currentUser() {
+    const db = MiniDB.get();
+    return db.sessionUser || null;
+  }
+
+  function can(perm) {
+    const u = currentUser();
+    return !!u && (PERMS[u.role] || []).includes(perm);
+  }
+
+  function homeFor(role) { return HOME[role] || "#/"; }
+
+  async function login(email, password) {
+    const db = MiniDB.get();
+    const user = db.users.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
+    if (!user) return { ok: false, error: "No account found with that email." };
+    const hashed = await sha256(password);
+    const matches = user.passwordHash ? user.passwordHash === hashed : user.password === password;
+    if (!matches) return { ok: false, error: "Wrong password. Please try again." };
+    if (!user.passwordHash) { user.passwordHash = hashed; delete user.password; }
+    db.sessionUser = { id: user.id, name: user.name, email: user.email, role: user.role, at: Date.now() };
+    MiniDB.audit("login", user.email, user.id);
+    MiniDB.save();
+    return { ok: true, user: db.sessionUser };
+  }
+
+  async function register(data) {
+    const db = MiniDB.get();
+    if (!db.settings.allowRegistration) return { ok: false, error: "Registration is closed." };
+    if (db.users.some(u => u.email.toLowerCase() === data.email.toLowerCase())) {
+      return { ok: false, error: "This email is already registered." };
+    }
+    const user = {
+      id: MiniDB.uid("u"), name: data.name, email: data.email, role: data.role || "parent",
+      passwordHash: await sha256(data.password), verified: data.role !== "creator",
+      created: Date.now(), pin: data.pin || null
+    };
+    db.users.push(user);
+    MiniDB.audit("register", user.email + " (" + user.role + ")", user.id);
+    MiniDB.notify(user.id, "Welcome to MiniTok, " + user.name + "! 🎉");
+    MiniDB.save();
+    return { ok: true, user };
+  }
+
+  function logout() {
+    const db = MiniDB.get();
+    if (db.sessionUser) MiniDB.audit("logout", db.sessionUser.email);
+    db.sessionUser = null;
+    MiniDB.save();
+  }
+
+  async function resetPassword(email, newPassword) {
+    const db = MiniDB.get();
+    const user = db.users.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
+    if (!user) return { ok: false, error: "No account found with that email." };
+    user.passwordHash = await sha256(newPassword);
+    delete user.password;
+    MiniDB.audit("password_reset", user.email, user.id);
+    MiniDB.notify(user.id, "Your password was changed.");
+    MiniDB.save();
+    return { ok: true };
+  }
+
+  async function verifyPin(pin) {
+    const u = currentUser();
+    if (!u) return false;
+    const user = MiniDB.get().users.find(x => x.id === u.id);
+    return !!user && user.pin === pin;
+  }
+
+  window.MiniAuth = { sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin, PERMS };
+})();

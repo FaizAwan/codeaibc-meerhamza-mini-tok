@@ -1,2 +1,5 @@
-# codeaibc-meerhamza-mini-tok
-mini tok by meer
+# mini tok
+
+Built by **meer** with CodeAIBC Studio.
+
+Live website: https://codeaibc.commandercity.org/meerhamza/mini-tok/

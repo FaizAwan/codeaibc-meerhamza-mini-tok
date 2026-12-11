@@ -17,17 +17,30 @@
     { id: "sports", name: "Sports and Activities", icon: "⚽" }
   ];
 
+  // Public, royalty-free sample MP4 clips (Google sample bucket). Used as playable demo shorts.
+  const DEMO_VIDEO_URLS = [
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+  ];
+
   // thumbImg: a front thumbnail image URL. Empty string means "use the emoji thumb".
+  // url: a playable demo MP4 for the shorts feed and the player. Empty means "no file yet".
   const SAMPLE_VIDEOS = [
-    { id: "v1", title: "Happy Bunny Hops", category: "animals", age: 3, status: "published", creatorId: "u_admin", views: 128, watch: 940, desc: "A little bunny learns to hop.", thumb: "🐰", thumbImg: "https://picsum.photos/seed/minitok-bunny/360/480", url: "" },
-    { id: "v2", title: "Count to Ten Dance", category: "numbers", age: 4, status: "published", creatorId: "u_admin", views: 210, watch: 1500, desc: "Dance and count from 1 to 10.", thumb: "🔢", thumbImg: "https://picsum.photos/seed/minitok-count/360/480", url: "" },
-    { id: "v3", title: "Twinkle Little Star", category: "nursery", age: 2, status: "published", creatorId: "u_admin", views: 340, watch: 2600, desc: "A classic nursery rhyme.", thumb: "⭐", thumbImg: "https://picsum.photos/seed/minitok-star/360/480", url: "" },
-    { id: "v4", title: "ABC Adventure", category: "abc", age: 3, status: "published", creatorId: "u_admin", views: 95, watch: 700, desc: "Learn letters with friends.", thumb: "🔤", thumbImg: "https://picsum.photos/seed/minitok-abc/360/480", url: "" },
-    { id: "v5", title: "Rainbow Drawing Fun", category: "drawing", age: 5, status: "published", creatorId: "u_admin", views: 60, watch: 410, desc: "Draw a colourful rainbow.", thumb: "🎨", thumbImg: "https://picsum.photos/seed/minitok-rainbow/360/480", url: "" },
-    { id: "v6", title: "Why is the Sky Blue?", category: "science", age: 6, status: "published", creatorId: "u_admin", views: 74, watch: 520, desc: "Simple science for curious minds.", thumb: "🔬", thumbImg: "https://picsum.photos/seed/minitok-sky/360/480", url: "" },
-    { id: "v7", title: "The Brave Little Turtle", category: "stories", age: 4, status: "published", creatorId: "u_admin", views: 180, watch: 1300, desc: "A bedtime story.", thumb: "🐢", thumbImg: "https://picsum.photos/seed/minitok-turtle/360/480", url: "" },
-    { id: "v8", title: "Silly Penguin Slide", category: "funny", age: 3, status: "published", creatorId: "u_admin", views: 255, watch: 1800, desc: "Penguins love to slide!", thumb: "🐧", thumbImg: "https://picsum.photos/seed/minitok-penguin/360/480", url: "" },
-    { id: "v9", title: "Glowing Pumpkin Fairy", category: "fairy", age: 5, status: "pending", creatorId: "u_admin", views: 0, watch: 0, desc: "A fairy tale awaiting review.", thumb: "🧚", thumbImg: "https://picsum.photos/seed/minitok-fairy/360/480", url: "" }
+    { id: "v1", title: "Happy Bunny Hops", category: "animals", age: 3, status: "published", creatorId: "u_admin", views: 128, watch: 940, desc: "A little bunny learns to hop.", thumb: "🐰", thumbImg: "https://picsum.photos/seed/minitok-bunny/360/480", url: DEMO_VIDEO_URLS[0], hashtags: ["#bunny", "#animals"], likes: 42, comments: 6 },
+    { id: "v2", title: "Count to Ten Dance", category: "numbers", age: 4, status: "published", creatorId: "u_admin", views: 210, watch: 1500, desc: "Dance and count from 1 to 10.", thumb: "🔢", thumbImg: "https://picsum.photos/seed/minitok-count/360/480", url: DEMO_VIDEO_URLS[1], hashtags: ["#numbers", "#dance"], likes: 77, comments: 12 },
+    { id: "v3", title: "Twinkle Little Star", category: "nursery", age: 2, status: "published", creatorId: "u_admin", views: 340, watch: 2600, desc: "A classic nursery rhyme.", thumb: "⭐", thumbImg: "https://picsum.photos/seed/minitok-star/360/480", url: DEMO_VIDEO_URLS[2], hashtags: ["#rhymes", "#music"], likes: 120, comments: 18 },
+    { id: "v4", title: "ABC Adventure", category: "abc", age: 3, status: "published", creatorId: "u_admin", views: 95, watch: 700, desc: "Learn letters with friends.", thumb: "🔤", thumbImg: "https://picsum.photos/seed/minitok-abc/360/480", url: DEMO_VIDEO_URLS[3], hashtags: ["#abc", "#learning"], likes: 31, comments: 4 },
+    { id: "v5", title: "Rainbow Drawing Fun", category: "drawing", age: 5, status: "published", creatorId: "u_admin", views: 60, watch: 410, desc: "Draw a colourful rainbow.", thumb: "🎨", thumbImg: "https://picsum.photos/seed/minitok-rainbow/360/480", url: DEMO_VIDEO_URLS[4], hashtags: ["#art", "#rainbow"], likes: 25, comments: 3 },
+    { id: "v6", title: "Why is the Sky Blue?", category: "science", age: 6, status: "published", creatorId: "u_admin", views: 74, watch: 520, desc: "Simple science for curious minds.", thumb: "🔬", thumbImg: "https://picsum.photos/seed/minitok-sky/360/480", url: DEMO_VIDEO_URLS[5], hashtags: ["#science", "#sky"], likes: 29, comments: 5 },
+    { id: "v7", title: "The Brave Little Turtle", category: "stories", age: 4, status: "published", creatorId: "u_admin", views: 180, watch: 1300, desc: "A bedtime story.", thumb: "🐢", thumbImg: "https://picsum.photos/seed/minitok-turtle/360/480", url: DEMO_VIDEO_URLS[6], hashtags: ["#story", "#bedtime"], likes: 64, comments: 9 },
+    { id: "v8", title: "Silly Penguin Slide", category: "funny", age: 3, status: "published", creatorId: "u_admin", views: 255, watch: 1800, desc: "Penguins love to slide!", thumb: "🐧", thumbImg: "https://picsum.photos/seed/minitok-penguin/360/480", url: DEMO_VIDEO_URLS[7], hashtags: ["#funny", "#penguin"], likes: 98, comments: 14 },
+    { id: "v9", title: "Glowing Pumpkin Fairy", category: "fairy", age: 5, status: "pending", creatorId: "u_admin", views: 0, watch: 0, desc: "A fairy tale awaiting review.", thumb: "🧚", thumbImg: "https://picsum.photos/seed/minitok-fairy/360/480", url: "", hashtags: ["#fairy"], likes: 0, comments: 0 }
   ];
 
   const SAMPLE_USERS = [
@@ -64,6 +77,8 @@
       activity: [],
       blockedVideos: [],
       approvedVideos: [],
+      likes: [],
+      comments: [],
       rolePerms: JSON.parse(JSON.stringify(DEFAULT_ROLE_PERMS)),
       session: null,
       settings: { siteName: "MiniTok", allowRegistration: true, maxUploadMb: 50, requireParentApproval: true },
@@ -81,15 +96,19 @@
     Object.keys(base).forEach(k => { if (d[k] === undefined) d[k] = base[k]; });
     if (!Array.isArray(d.users)) d.users = [];
 
-    // Give older saved videos a thumbnail image if they do not have one yet (never overwrites an existing one).
+    // Fill in thumbnails and playable demo URLs for older saved videos (never overwrites an existing value).
     if (Array.isArray(d.videos)) {
       d.videos.forEach(v => {
-        if (v.thumbImg === undefined) {
-          const sample = SAMPLE_VIDEOS.find(s => s.id === v.id);
-          v.thumbImg = sample ? sample.thumbImg : "";
-        }
+        const sample = SAMPLE_VIDEOS.find(s => s.id === v.id);
+        if (v.thumbImg === undefined) v.thumbImg = sample ? sample.thumbImg : "";
+        if (!v.url && sample && sample.url) v.url = sample.url;
+        if (!Array.isArray(v.hashtags)) v.hashtags = sample ? sample.hashtags : ["#kids"];
+        if (v.likes === undefined) v.likes = sample ? sample.likes : 0;
+        if (v.comments === undefined) v.comments = sample ? sample.comments : 0;
       });
     }
+    if (!Array.isArray(d.likes)) d.likes = [];
+    if (!Array.isArray(d.comments)) d.comments = [];
 
     // Find the Super Admin: by the known email, or any existing super_admin, or the old "admin" role.
     let sa = d.users.find(u => u.email && u.email.toLowerCase() === "admin@minitok.app")

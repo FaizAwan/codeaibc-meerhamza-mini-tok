@@ -1,6 +1,6 @@
 /* Super Admin master control: premium dashboard and full user management.
    Only the Super Admin role (permission "master") can open these pages.
-   The Root Owner account is protected: only the root can change, suspend, delete or demote it. */
+   The Root Owner account is protected: only the root can change, suspend, delete or demote the root account. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -71,7 +71,7 @@
     return `<span class="badge badge-info">${esc(MiniAuth.ROLE_LABEL[u.role] || u.role)}</span>${extra}`;
   }
 
-  function roleOptions(selected, me) {
+  function roleOptions(selected) {
     const roles = ["parent", "child", "creator", "moderator", "admin"];
     if (canGrantSuperAdmin()) roles.push("super_admin");
     if (selected === "super_admin" && !roles.includes("super_admin")) roles.push("super_admin");
@@ -165,7 +165,7 @@
         <div class="field"><label for="nn">Full name</label><input class="input" id="nn" required></div>
         <div class="field"><label for="nun">Username (optional)</label><input class="input" id="nun" placeholder="e.g. sam_parent"></div>
         <div class="field"><label for="ne">Email</label><input class="input" id="ne" type="email" required></div>
-        <div class="field"><label for="nr">Role</label><select class="input" id="nr">${roleOptions("parent", MiniAuth.currentUser())}</select></div>
+        <div class="field"><label for="nr">Role</label><select class="input" id="nr">${roleOptions("parent")}</select></div>
         <div class="field"><label for="np">Temporary password (min 8 characters)</label><input class="input" id="np" type="password" minlength="8" required></div>
         <p class="hint">The password is stored only as a secure hash. You can reset it later.</p>
         <button class="btn btn-mint" type="submit">Create user</button>
@@ -179,7 +179,7 @@
       if (role === "super_admin" && !canGrantSuperAdmin()) return MiniUI.toast("Only the Root Owner can create Super Admins.", "error");
       if (db.users.some(u => u.email.toLowerCase() === email.toLowerCase())) return MiniUI.toast("That email is already registered.", "error");
       if (username && db.users.some(u => (u.username || "").toLowerCase() === username)) return MiniUI.toast("That username is taken.", "error");
-      if (username === "admin") return MiniUI.toast("The username "admin" is reserved for the Root Owner.", "error");
+      if (username === "admin") return MiniUI.toast("The username 'admin' is reserved for the Root Owner.", "error");
       const user = {
         id: MiniDB.uid("u"), name: b.querySelector("#nn").value.trim(), email, role,
         username: username || undefined,
@@ -195,7 +195,7 @@
   });
 
   // ---------- USERS: PROFILE + ACTIVITY ----------
-  page("master/users/:id", "User profile", "Account details and activity", (b, me) => {
+  page("master/users/:id", "User profile", "Account details and activity", (b) => {
     const id = location.hash.split("/")[3];
     const db = MiniDB.get();
     const u = db.users.find(x => x.id === id);
@@ -264,7 +264,6 @@
       await MiniUI.modal("New temporary password", `<p>Copy it now and share it securely. It will not be shown again.</p>
         <p><strong style="font-family:monospace;font-size:18px;word-break:break-all">${esc(pw)}</strong></p>`);
     };
-    void me;
   });
 
   // ---------- USERS: EDIT ----------
@@ -280,7 +279,7 @@
         <div class="field"><label for="en">Full name</label><input class="input" id="en" value="${esc(u.name)}" required></div>
         <div class="field"><label for="eun">Username</label><input class="input" id="eun" value="${esc(u.username || "")}" ${isRoot(u) ? "disabled" : ""}></div>
         <div class="field"><label for="ee">Email</label><input class="input" id="ee" type="email" value="${esc(u.email)}" required></div>
-        <div class="field"><label for="er">Role</label><select class="input" id="er" ${lockRole ? "disabled" : ""}>${roleOptions(u.role, me)}</select></div>
+        <div class="field"><label for="er">Role</label><select class="input" id="er" ${lockRole ? "disabled" : ""}>${roleOptions(u.role)}</select></div>
         <div class="field"><label for="es">Status</label><select class="input" id="es" ${lockRole || isRoot(u) ? "disabled" : ""}>
           <option value="active" ${!u.suspended ? "selected" : ""}>Active</option>
           <option value="suspended" ${u.suspended ? "selected" : ""}>Suspended</option></select></div>
@@ -298,7 +297,7 @@
       if (newUsername && newUsername !== (u.username || "") && db.users.some(x => x.id !== u.id && (x.username || "").toLowerCase() === newUsername)) {
         return MiniUI.toast("That username is taken.", "error");
       }
-      if (!isRoot(u) && newUsername === "admin") return MiniUI.toast("The username "admin" is reserved for the Root Owner.", "error");
+      if (!isRoot(u) && newUsername === "admin") return MiniUI.toast("The username 'admin' is reserved for the Root Owner.", "error");
       if (db.users.some(x => x.id !== u.id && x.email.toLowerCase() === newEmail.toLowerCase())) {
         return MiniUI.toast("That email belongs to another account.", "error");
       }

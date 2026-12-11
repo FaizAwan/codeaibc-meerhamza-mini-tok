@@ -30,11 +30,21 @@
   ];
 
   const SAMPLE_USERS = [
-    { id: "u_admin", name: "Super Admin", email: "admin@minitok.app", password: "Admin#12345", role: "admin", verified: true, created: Date.now() - 86400000 * 40 },
+    { id: "u_admin", name: "Super Admin", email: "admin@minitok.app", password: "Admin#12345", role: "super_admin", verified: true, created: Date.now() - 86400000 * 40 },
     { id: "u_mod", name: "Moderator Mia", email: "mod@minitok.app", password: "Mod#12345", role: "moderator", verified: true, created: Date.now() - 86400000 * 30 },
     { id: "u_parent", name: "Parent Sam", email: "parent@minitok.app", password: "Parent#123", role: "parent", verified: true, created: Date.now() - 86400000 * 20, pin: "1234" },
     { id: "u_creator", name: "Creator Cleo", email: "creator@minitok.app", password: "Creator#123", role: "creator", verified: true, created: Date.now() - 86400000 * 15 }
   ];
+
+  // Default permission sets per role. Super Admin's are fixed in code; others are editable by Super Admin.
+  const DEFAULT_ROLE_PERMS = {
+    parent: ["parent", "child", "settings"],
+    child: ["child"],
+    creator: ["creator", "settings"],
+    moderator: ["moderator", "settings"],
+    admin: ["admin", "moderator", "creator", "parent", "child", "settings"],
+    super_admin: ["master", "admin", "moderator", "creator", "parent", "child", "settings"]
+  };
 
   function freshDb() {
     return {
@@ -50,8 +60,10 @@
       history: [],
       notifications: [],
       audit: [],
+      activity: [],
       blockedVideos: [],
       approvedVideos: [],
+      rolePerms: JSON.parse(JSON.stringify(DEFAULT_ROLE_PERMS)),
       session: null,
       settings: { siteName: "MiniTok", allowRegistration: true, maxUploadMb: 50, requireParentApproval: true },
       sessionUser: null,
@@ -61,10 +73,23 @@
 
   let db = null;
 
+  // Upgrades older saved data in place so existing records and logins keep working.
+  function migrate(d) {
+    const base = freshDb();
+    Object.keys(base).forEach(k => { if (d[k] === undefined) d[k] = base[k]; });
+    d.users.forEach(u => {
+      if (u.email === "admin@minitok.app" && u.role === "admin") u.role = "super_admin";
+      if (u.suspended === undefined) u.suspended = false;
+    });
+    // Keep Super Admin permissions complete even if older data was saved without them.
+    d.rolePerms.super_admin = DEFAULT_ROLE_PERMS.super_admin.slice();
+    return d;
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      db = raw ? JSON.parse(raw) : freshDb();
+      db = raw ? migrate(JSON.parse(raw)) : freshDb();
     } catch (e) {
       db = freshDb();
     }
@@ -108,6 +133,7 @@
     notify,
     reset,
     CATEGORIES,
+    DEFAULT_ROLE_PERMS,
     catName: id => (CATEGORIES.find(c => c.id === id) || { name: id }).name,
     catIcon: id => (CATEGORIES.find(c => c.id === id) || { icon: "🎈" }).icon
   };

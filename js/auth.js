@@ -1,19 +1,24 @@
 /* Authentication, sessions, roles and PIN protection (demo: hashed with SHA-256 in-browser). */
 (function () {
-  const PERMS = {
-    parent: ["parent", "child", "settings"],
-    child: ["child"],
-    creator: ["creator", "settings"],
-    moderator: ["moderator", "settings"],
-    admin: ["admin", "moderator", "creator", "parent", "child", "settings"]
-  };
+  // Permissions are read from the editable role table in the database, so Super Admin can change them.
+  function perms(role) {
+    const db = MiniDB.get();
+    return (db.rolePerms && db.rolePerms[role]) || MiniDB.DEFAULT_ROLE_PERMS[role] || [];
+  }
+
   // Real dashboard routes, one per role. Login and guards always send users here.
   const HOME = {
     child: "#/child/dashboard",
     parent: "#/parent/dashboard",
     creator: "#/creator/dashboard",
     moderator: "#/moderator/dashboard",
-    admin: "#/admin/dashboard"
+    admin: "#/admin/dashboard",
+    super_admin: "#/master/dashboard"
+  };
+
+  const ROLE_LABEL = {
+    child: "Child", parent: "Parent", creator: "Creator",
+    moderator: "Moderator", admin: "Admin", super_admin: "Super Admin"
   };
 
   async function sha256(text) {
@@ -29,7 +34,12 @@
 
   function can(perm) {
     const u = currentUser();
-    return !!u && (PERMS[u.role] || []).includes(perm);
+    return !!u && perms(u.role).includes(perm);
+  }
+
+  function isSuperAdmin(user) {
+    const u = user || currentUser();
+    return !!u && u.role === "super_admin";
   }
 
   function homeFor(role) { return HOME[role] || "#/login"; }
@@ -38,6 +48,7 @@
     const db = MiniDB.get();
     const user = db.users.find(u => u.email.toLowerCase() === String(email).trim().toLowerCase());
     if (!user) return { ok: false, error: "No account found with that email." };
+    if (user.suspended) return { ok: false, error: "This account is suspended. Please contact the platform owner." };
     const hashed = await sha256(password);
     const matches = user.passwordHash ? user.passwordHash === hashed : user.password === password;
     if (!matches) return { ok: false, error: "Wrong password. Please try again." };
@@ -57,7 +68,7 @@
     const user = {
       id: MiniDB.uid("u"), name: data.name, email: data.email, role: data.role || "parent",
       passwordHash: await sha256(data.password), verified: data.role !== "creator",
-      created: Date.now(), pin: data.pin || null
+      created: Date.now(), pin: data.pin || null, suspended: false
     };
     db.users.push(user);
     MiniDB.audit("register", user.email + " (" + user.role + ")", user.id);
@@ -92,5 +103,8 @@
     return !!user && user.pin === pin;
   }
 
-  window.MiniAuth = { sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin, PERMS, HOME };
+  window.MiniAuth = {
+    sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin,
+    isSuperAdmin, perms, ROLE_LABEL, HOME
+  };
 })();

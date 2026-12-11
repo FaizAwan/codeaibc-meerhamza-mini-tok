@@ -354,6 +354,20 @@ body.feed-open { overflow: hidden; }
 .sheet-row.danger { color: #d6336c; }
 .sheet-divider { height: 1px; background: #f0ecfa; margin: 6px 4px; }
 
+/* Player extras: loop toggle, mute button and volume slider (player.js) */
+.ctrl-btn.mini-ctrl { width: 40px; height: 40px; font-size: 16px; }
+.player-volume {
+  -webkit-appearance: none; appearance: none; width: 100px; height: 6px; border-radius: 99px;
+  background: rgba(255,255,255,.35); outline: none;
+}
+.player-volume::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--yellow); cursor: pointer; border: 2px solid #fff;
+}
+.player-volume::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: var(--yellow); cursor: pointer; border: 2px solid #fff;
+}
+
 /* Shown while the feed is open: keep the fixed bottom nav above the feed overlay */
 .feed + .bottomnav { z-index: 6; }
 

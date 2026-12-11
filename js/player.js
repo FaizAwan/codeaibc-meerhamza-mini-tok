@@ -37,12 +37,12 @@
                 <button class="ctrl-btn" id="pnext" aria-label="Next video">⏭</button>
               </div>
               <div class="player-controls" style="gap:8px">
-                <button class="ctrl-btn" id="pmute" aria-label="Mute" style="width:40px;height:40px;font-size:16px">🔊</button>
-                <input type="range" id="pvol" min="0" max="1" step="0.05" value="${prefs.volume}" aria-label="Volume" style="width:100px">
+                <button class="ctrl-btn mini-ctrl" id="pmute" aria-label="Mute">🔊</button>
+                <input type="range" class="player-volume" id="pvol" min="0" max="1" step="0.05" value="${prefs.volume}" aria-label="Volume">
                 <button class="ctrl-btn speed" id="pspeed" aria-label="Playback speed">1x</button>
-                <button class="ctrl-btn" id="ploop" aria-label="Loop this video" title="Loop" style="width:40px;height:40px;font-size:16px">🔁</button>
-                <button class="ctrl-btn" id="pfs" aria-label="Fullscreen" style="width:40px;height:40px;font-size:16px">⛶</button>
-                <button class="ctrl-btn" id="pclose" aria-label="Close" style="width:40px;height:40px;font-size:16px">✕</button>
+                <button class="ctrl-btn mini-ctrl" id="ploop" aria-label="Loop this video" title="Loop">🔁</button>
+                <button class="ctrl-btn mini-ctrl" id="pfs" aria-label="Fullscreen">⛶</button>
+                <button class="ctrl-btn mini-ctrl" id="pclose" aria-label="Close">✕</button>
               </div>
             </div>
           </div>
@@ -80,6 +80,7 @@
     function applyMute() {
       video.muted = !!prefs.muted;
       muteBtn.textContent = video.muted ? "🔇" : "🔊";
+      muteBtn.classList.toggle("on", !!prefs.muted);
       savePrefs(prefs);
     }
 

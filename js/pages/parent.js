@@ -12,11 +12,14 @@
     return MiniDB.get().history.filter(h => h.userId === userId).length * 3;
   }
 
+  // Sidebar highlight: the overview page is linked as #/parent in the sidebar.
+  function activeLink(route) {
+    return route === "parent/dashboard" ? "#/parent" : "#/" + route;
+  }
+
   function page(route, title, subtitle, render) {
     R(route, { perm: P }, (el) => {
-      el.innerHTML = `<div class="dash-page"></div>`;
-      const body = el.querySelector(".dash-page");
-      MiniDash.layout(el, P, "#/" + route, (main) => {
+      MiniDash.layout(el, P, activeLink(route), (main) => {
         main.innerHTML = MiniDash.pageHead(title, subtitle) + `<div id="pbody"></div>`;
         render(main.querySelector("#pbody"), MiniAuth.currentUser());
       });
@@ -118,6 +121,19 @@
     ], rows, "No watch history yet.");
   });
 
+  function setBlock(videoId, block) {
+    const db = MiniDB.get();
+    const v = db.videos.find(x => x.id === videoId);
+    if (!v) return;
+    db.blockedVideos = db.blockedVideos.filter(id => id !== videoId);
+    db.approvedVideos = db.approvedVideos.filter(id => id !== videoId);
+    (block ? db.blockedVideos : db.approvedVideos).push(videoId);
+    MiniDB.audit(block ? "video_blocked" : "video_approved", v.title);
+    MiniDB.save();
+    MiniUI.toast(block ? "Video blocked ⛔" : "Video approved ✅");
+    MiniRouter.render();
+  }
+
   function approvalPage(route, title, sub, filter) {
     page(route, title, sub, (b) => {
       const db = MiniDB.get();
@@ -133,19 +149,6 @@
       b.querySelectorAll("[data-ok]").forEach(x => x.onclick = () => setBlock(x.dataset.ok, false));
       b.querySelectorAll("[data-no]").forEach(x => x.onclick = () => setBlock(x.dataset.no, true));
     });
-  }
-
-  function setBlock(videoId, block) {
-    const db = MiniDB.get();
-    const v = db.videos.find(x => x.id === videoId);
-    if (!v) return;
-    db.blockedVideos = db.blockedVideos.filter(id => id !== videoId);
-    db.approvedVideos = db.approvedVideos.filter(id => id !== videoId);
-    (block ? db.blockedVideos : db.approvedVideos).push(videoId);
-    MiniDB.audit(block ? "video_blocked" : "video_approved", v.title);
-    MiniDB.save();
-    MiniUI.toast(block ? "Video blocked ⛔" : "Video approved ✅");
-    MiniRouter.render();
   }
 
   approvalPage("parent/approved", "Approved videos", "Videos you have allowed", db => v => db.approvedVideos.includes(v.id));

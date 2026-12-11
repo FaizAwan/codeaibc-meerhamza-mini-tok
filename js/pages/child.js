@@ -48,7 +48,6 @@
 
   // Vertical feed: the full published list with previous/next and the player controls.
   R("feed", { perm: "child" }, (el) => {
-    const user = MiniAuth.currentUser();
     const list = MiniDB.get().videos.filter(v => v.status === "published");
     el.innerHTML = `
       <div class="container-kid has-bottomnav" style="text-align:center">
@@ -59,7 +58,6 @@
       </div>
       ${bottomNav("#/feed")}`;
     window.__playlist = list;
-    if (user) MiniRouter.match; // keeps the child signed in for the player
   });
 
   R("explore", { perm: "child" }, (el) => {
@@ -101,7 +99,7 @@
     "Videos you watch will show up here.");
 
   listPage("playlists", "📂 My playlists",
-    (db, u) => db.videos.filter(v => v.status === "published").slice(0, 4),
+    (db) => db.videos.filter(v => v.status === "published").slice(0, 4),
     "Playlists will appear here.");
 
   R("profile", { perm: "child" }, (el) => {

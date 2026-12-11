@@ -74,14 +74,12 @@
     function applyLoop() {
       video.loop = !!prefs.loop;
       loopBtn.classList.toggle("on", !!prefs.loop);
-      prefs.loop = !!prefs.loop;
       savePrefs(prefs);
     }
 
     function applyMute() {
       video.muted = !!prefs.muted;
       muteBtn.textContent = video.muted ? "🔇" : "🔊";
-      prefs.muted = video.muted;
       savePrefs(prefs);
     }
 
@@ -105,9 +103,10 @@
       }
       const user = MiniAuth.currentUser();
       if (user) {
-        MiniDB.get().history = MiniDB.get().history.filter(h => h.videoId !== v.id || h.userId !== user.id);
-        MiniDB.get().history.unshift({ userId: user.id, videoId: v.id, at: Date.now() });
-        MiniDB.get().history = MiniDB.get().history.slice(0, 200);
+        const db = MiniDB.get();
+        db.history = db.history.filter(h => h.videoId !== v.id || h.userId !== user.id);
+        db.history.unshift({ userId: user.id, videoId: v.id, at: Date.now() });
+        db.history = db.history.slice(0, 200);
       }
       v.views = (v.views || 0) + 1;
       MiniDB.save();
@@ -132,7 +131,7 @@
     volInput.oninput = e => {
       video.volume = +e.target.value;
       prefs.volume = video.volume;
-      if (video.volume > 0 && video.muted) { prefs.muted = false; applyMute(); }
+      if (video.volume > 0 && prefs.muted) { prefs.muted = false; applyMute(); }
       if (video.volume === 0) { prefs.muted = true; applyMute(); }
       savePrefs(prefs);
     };

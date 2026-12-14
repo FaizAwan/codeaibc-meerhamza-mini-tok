@@ -6,8 +6,8 @@
     parent: [
       ["#/parent", "🏠", "Overview"], ["#/parent/children", "👧", "Child Profiles"], ["#/parent/screen-time", "⏱️", "Screen Time"],
       ["#/parent/history", "🕘", "Watch History"], ["#/parent/approved", "✅", "Approved Videos"], ["#/parent/blocked", "⛔", "Blocked Videos"],
-      ["#/parent/approval", "🔐", "Content Approval"], ["#/parent/reports", "📊", "Activity Reports"], ["#/parent/notifications", "🔔", "Notifications"],
-      ["#/parent/pin", "🔢", "Parental PIN"], ["#/parent/settings", "⚙️", "Account Settings"]
+      ["#/parent/approval", "🔐", "Content Approval"], ["#/parent/comments", "💬", "Comment Approval"], ["#/parent/reports", "📊", "Activity Reports"],
+      ["#/parent/notifications", "🔔", "Notifications"], ["#/parent/pin", "🔢", "Parental PIN"], ["#/parent/settings", "⚙️", "Account Settings"]
     ],
     creator: [
       ["#/creator", "🏠", "Overview"], ["#/creator/upload", "⬆️", "Upload Video"], ["#/creator/videos", "🎬", "My Videos"],

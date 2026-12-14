@@ -43,6 +43,28 @@
       : `<span style="font-size:22px">${esc(v.thumb || "🎬")}</span>`;
   }
 
+  // ---------- CSV EXPORT ----------
+  // Turns rows of plain values into a CSV file and downloads it in the browser.
+  function csvCell(val) {
+    const s = String(val == null ? "" : val);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadCsv(filename, headers, rows) {
+    const csv = [headers.map(csvCell).join(",")]
+      .concat(rows.map(r => r.map(csvCell).join(",")))
+      .join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+    MiniDB.audit("csv_export", filename);
+    MiniUI.toast("Exported " + filename + " 📄");
+  }
+
   // ---------- CREATOR ----------
   const CR = "creator";
   page(CR, "creator/dashboard", "Creator Studio", "Your videos and how they are doing", (b, user) => {
@@ -248,20 +270,32 @@
   });
 
   page(AD, "admin/users", "Users", "Every account on MiniTok", (b) => {
-    b.innerHTML = MiniDash.table([
-      { label: "Name", render: u => esc(u.name) },
-      { label: "Email", render: u => esc(u.email) },
-      { label: "Role", render: u => esc(u.role) },
-      { label: "Verified", render: u => u.verified ? "✅" : "—" }
-    ], MiniDB.get().users, "No users.");
+    const users = MiniDB.get().users;
+    b.innerHTML = `
+      <div class="toolbar"><button class="btn btn-sm btn-sky" id="exp-users">📄 Export users CSV</button></div>
+      ${MiniDash.table([
+        { label: "Name", render: u => esc(u.name) },
+        { label: "Email", render: u => esc(u.email) },
+        { label: "Role", render: u => esc(u.role) },
+        { label: "Verified", render: u => u.verified ? "✅" : "—" }
+      ], users, "No users.")}`;
+    b.querySelector("#exp-users").onclick = () => downloadCsv("minitok-users.csv",
+      ["Name", "Email", "Role", "Verified", "Joined"],
+      users.map(u => [u.name, u.email, u.role, u.verified ? "yes" : "no", new Date(u.created || Date.now()).toISOString()]));
   });
 
   page(AD, "admin/content", "Content", "All videos", (b) => {
-    b.innerHTML = MiniDash.table([
-      { label: "Video", render: v => `<div style="display:flex;align-items:center;gap:12px">${thumbPreview(v)}${MiniDash.videoRow(v)}</div>` },
-      { label: "Status", render: v => MiniUI.statusBadge(v.status) },
-      { label: "Views", render: v => v.views || 0 }
-    ], MiniDB.get().videos, "No videos.");
+    const vids = MiniDB.get().videos;
+    b.innerHTML = `
+      <div class="toolbar"><button class="btn btn-sm btn-sky" id="exp-vids">📄 Export videos CSV</button></div>
+      ${MiniDash.table([
+        { label: "Video", render: v => `<div style="display:flex;align-items:center;gap:12px">${thumbPreview(v)}${MiniDash.videoRow(v)}</div>` },
+        { label: "Status", render: v => MiniUI.statusBadge(v.status) },
+        { label: "Views", render: v => v.views || 0 }
+      ], vids, "No videos.")}`;
+    b.querySelector("#exp-vids").onclick = () => downloadCsv("minitok-videos.csv",
+      ["Title", "Category", "Status", "Views", "Likes", "Age"],
+      vids.map(v => [v.title, MiniDB.catName(v.category), v.status, v.views || 0, v.likes || 0, v.age]));
   });
 
   page(AD, "admin/reports", "Reports", "Reports from across the platform", (b) => {

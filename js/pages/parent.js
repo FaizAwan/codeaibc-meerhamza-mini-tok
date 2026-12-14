@@ -1,4 +1,4 @@
-/* Parent dashboard (#/parent/dashboard) with overview, children, screen time, approvals and settings. */
+/* Parent dashboard (#/parent/dashboard) with overview, children, screen time, approvals, comment moderation and settings. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -29,13 +29,16 @@
   page("parent/dashboard", "Parent overview", "Everything about your children at a glance", (b, user) => {
     const kids = myChildren(user);
     const totalMin = kids.reduce((a, c) => a + minutesWatched(c.id), 0);
-    const pending = MiniDB.get().videos.filter(v => v.status === "pending").length;
+    const db = MiniDB.get();
+    const pending = db.videos.filter(v => v.status === "pending").length;
+    const pendingComments = db.comments.filter(c => !c.approved && kids.some(k => k.id === c.userId)).length;
     b.innerHTML = `
       <div class="stats-grid" style="margin-bottom:18px">
         ${MiniDash.statCard("Children", kids.length, "👧", "#ffd7bf")}
         ${MiniDash.statCard("Minutes today", totalMin, "⏱️", "#9fd8f5")}
-        ${MiniDash.statCard("Blocked videos", MiniDB.get().blockedVideos.length, "⛔", "#ffb4b4")}
+        ${MiniDash.statCard("Blocked videos", db.blockedVideos.length, "⛔", "#ffb4b4")}
         ${MiniDash.statCard("Pending approvals", pending, "🔐", "#ffec9e")}
+        ${MiniDash.statCard("Comments to review", pendingComments, "💬", "#c9b8f5")}
       </div>
       <div class="two-col">
         <div class="chart-card"><h3 style="margin-top:0">Daily screen time</h3><canvas id="pd-chart"></canvas></div>
@@ -44,6 +47,7 @@
             <a class="btn btn-sky btn-sm" href="#/parent/children" data-go="#/parent/children">Child profiles</a>
             <a class="btn btn-mint btn-sm" href="#/parent/approval" data-go="#/parent/approval">Content approval</a>
             <a class="btn btn-yellow btn-sm" href="#/parent/screen-time" data-go="#/parent/screen-time">Screen time</a>
+            <a class="btn btn-peach btn-sm" href="#/parent/comments" data-go="#/parent/comments">Review comments 💬</a>
           </div></div>
       </div>`;
     MiniCharts.bar("pd-chart", kids.map(c => c.name), kids.map(c => minutesWatched(c.id)), "Minutes");
@@ -154,6 +158,40 @@
   approvalPage("parent/approved", "Approved videos", "Videos you have allowed", db => v => db.approvedVideos.includes(v.id));
   approvalPage("parent/blocked", "Blocked videos", "Videos hidden from your children", db => v => db.blockedVideos.includes(v.id));
   approvalPage("parent/approval", "Content approval", "Decide which videos your children can watch", db => v => v.status === "published");
+
+  // ---------- COMMENT APPROVAL ----------
+  // Children can only send pre-written phrases; a parent approves each one before it is shown publicly.
+  page("parent/comments", "Comment approval", "Review the messages your children sent", (b, user) => {
+    const db = MiniDB.get();
+    const kids = myChildren(user);
+    const kidIds = kids.map(k => k.id);
+    const list = db.comments.filter(c => kidIds.includes(c.userId)).slice(0, 100);
+    b.innerHTML = MiniDash.table([
+      { label: "Child", render: c => esc((kids.find(k => k.id === c.userId) || {}).name || "Child") },
+      { label: "Message", render: c => `<strong>${esc(c.text)}</strong>` },
+      { label: "Video", render: c => { const v = db.videos.find(x => x.id === c.videoId); return v ? MiniDash.videoRow(v) : "—"; } },
+      { label: "Status", render: c => c.approved ? MiniUI.statusBadge("approved") : `<span class="badge badge-warn">awaiting review</span>` },
+      { label: "Actions", render: c => `<div class="row-actions">
+          ${c.approved ? `<button class="btn btn-sm btn-ghost" data-unpub="${c.id}">Unapprove</button>` : `<button class="btn btn-sm btn-mint" data-ok="${c.id}">Approve</button>`}
+          <button class="btn btn-sm btn-danger" data-del="${c.id}">Delete</button></div>` }
+    ], list, "No comments from your children yet. 💬");
+    const save = () => { MiniDB.save(); MiniRouter.render(); };
+    b.querySelectorAll("[data-ok]").forEach(x => x.onclick = () => {
+      const c = db.comments.find(y => y.id === x.dataset.ok);
+      if (c) { c.approved = true; MiniDB.audit("comment_approved", c.text); MiniUI.toast("Comment approved ✅"); save(); }
+    });
+    b.querySelectorAll("[data-unpub]").forEach(x => x.onclick = () => {
+      const c = db.comments.find(y => y.id === x.dataset.unpub);
+      if (c) { c.approved = false; MiniUI.toast("Comment hidden again."); save(); }
+    });
+    b.querySelectorAll("[data-del]").forEach(x => x.onclick = async () => {
+      const ok = await MiniUI.confirmDialog("Delete this comment permanently?");
+      if (!ok) return;
+      db.comments = db.comments.filter(y => y.id !== x.dataset.del);
+      MiniUI.toast("Comment deleted 🗑️");
+      save();
+    });
+  });
 
   page("parent/reports", "Activity reports", "Summary of the past week", (b, user) => {
     const kids = myChildren(user);

@@ -48,6 +48,7 @@
     const db = MiniDB.get();
     const watched = db.history.filter(h => h.userId === user.id).length;
     const favs = db.favorites.filter(f => f.userId === user.id).length;
+    const notes = db.notifications.filter(n => n.userId === user.id && !n.read).length;
     const published = safeVideos(user);
     el.innerHTML = `
       <div class="container-kid has-bottomnav">
@@ -58,6 +59,7 @@
             <p class="hint" style="margin:0">What do you want to learn today?</p>
           </div>
           <a class="btn btn-sky" href="#/feed" data-go="#/feed">▶ Start watching</a>
+          <a class="btn btn-yellow" href="#/notifications" data-go="#/notifications" aria-label="Notifications">🔔${notes ? " " + notes : ""}</a>
         </section>
         <div class="stats-grid" style="margin-bottom:18px">
           ${MiniDash.statCard("Videos watched", watched, "🎥", "#9fd8f5")}
@@ -72,6 +74,33 @@
       </div>
       ${bottomNav("#/child/dashboard")}`;
     window.__playlist = published;
+  });
+
+  // ---------- NOTIFICATIONS ----------
+  R("notifications", { perm: "child" }, (el) => {
+    const user = MiniAuth.currentUser();
+    const db = MiniDB.get();
+    const notes = db.notifications.filter(n => n.userId === user.id);
+    el.innerHTML = `
+      <div class="container-kid has-bottomnav">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <h1>🔔 My notifications</h1>
+          ${notes.some(n => !n.read) ? `<button class="btn btn-sm btn-mint" id="mark-read">Mark all as read</button>` : ""}
+        </div>
+        ${notes.length ? notes.map(n => `
+          <div class="card" style="margin-bottom:10px;${n.read ? "" : "border-left:6px solid var(--accent)"}">
+            <strong>${esc(n.message)}</strong>
+            <div class="hint">${MiniUI.fmtDate(n.at)}</div>
+          </div>`).join("") : MiniDash.emptyState("🔔", "No messages yet. 🌈")}
+      </div>
+      ${bottomNav("#/notifications")}`;
+    const mark = el.querySelector("#mark-read");
+    if (mark) mark.onclick = () => {
+      db.notifications.forEach(n => { if (n.userId === user.id) n.read = true; });
+      MiniDB.save();
+      MiniUI.toast("All caught up! ✅");
+      MiniRouter.render();
+    };
   });
 
   // ---------- TikTok-style vertical swipe feed ----------

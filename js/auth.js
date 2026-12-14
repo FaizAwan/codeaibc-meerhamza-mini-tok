@@ -1,4 +1,6 @@
-/* Authentication, sessions, roles and PIN protection (demo: hashed with SHA-256 in-browser). */
+/* Authentication, sessions, roles and PIN protection (demo: hashed with SHA-256 in-browser).
+   Child accounts authenticate against the existing child profiles (db.children) using a
+   username + parent-approved PIN; the parent account's status is respected. */
 (function () {
   // Permissions are read from the editable role table in the database, so Super Admin can change them.
   function perms(role) {
@@ -56,6 +58,40 @@
     return MiniDB.get().users.find(u =>
       u.email.toLowerCase() === key || (u.username && u.username.toLowerCase() === key)
     );
+  }
+
+  // ---------- CHILD LOGIN ----------
+  // Children log in with the username (or child profile ID) and the PIN their parent set.
+  function findChild(identifier) {
+    const db = MiniDB.get();
+    const key = String(identifier || "").trim().toLowerCase();
+    return (db.children || []).find(c =>
+      (c.username && c.username.toLowerCase() === key) || String(c.id).toLowerCase() === key
+    );
+  }
+
+  function childLogin(identifier, pin) {
+    const db = MiniDB.get();
+    const child = findChild(identifier);
+    if (!child) return { ok: false, error: "No child account found with that username or ID." };
+    if (!child.username || !child.pin) {
+      return { ok: false, error: "This child profile has no login yet. A parent must set a username and PIN first." };
+    }
+    if (String(pin || "").trim() !== String(child.pin)) {
+      return { ok: false, error: "Wrong PIN. Please try again or ask a parent for help." };
+    }
+    if (child.active === false) return { ok: false, error: "This child profile is paused. Ask a parent to turn it back on." };
+    const parent = db.users.find(u => u.id === child.parentId);
+    if (parent && parent.status !== "active") {
+      return { ok: false, error: statusBlockMessage(parent.status) || "The parent account for this child is not active." };
+    }
+    db.sessionUser = {
+      id: child.id, name: child.name, role: "child", childLogin: true,
+      parentId: child.parentId, email: parent ? parent.email : "", at: Date.now()
+    };
+    MiniDB.audit("child_login", child.name + " (@" + child.username + ")", parent ? parent.id : undefined);
+    MiniDB.save();
+    return { ok: true, user: db.sessionUser };
   }
 
   // Message shown when a login is blocked by the account status.
@@ -133,6 +169,6 @@
 
   window.MiniAuth = {
     sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin,
-    isSuperAdmin, perms, findAccount, statusBlockMessage, ROLE_LABEL, HOME
+    isSuperAdmin, perms, findAccount, findChild, childLogin, statusBlockMessage, ROLE_LABEL, HOME
   };
 })();

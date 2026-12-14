@@ -44,17 +44,18 @@
   ];
 
   // The Root Super Admin is the single permanent owner account. It is never duplicated.
-  // Username "admin", password "admin" (local development only), role "super_admin", root: true.
+  // Username "admin", password "admin" (local development only), role "root_super_admin", root: true.
   const ROOT_EMAIL = "admin@minitok.app";
   const SAMPLE_USERS = [
-    { id: "u_admin", name: "Root Owner", email: ROOT_EMAIL, username: "admin", password: "admin", role: "super_admin", root: true, verified: true, created: Date.now() - 86400000 * 40, suspended: false },
-    { id: "u_mod", name: "Moderator Mia", email: "mod@minitok.app", password: "Mod#12345", role: "moderator", verified: true, created: Date.now() - 86400000 * 30, suspended: false },
-    { id: "u_parent", name: "Parent Sam", email: "parent@minitok.app", password: "Parent#123", role: "parent", verified: true, created: Date.now() - 86400000 * 20, pin: "1234", suspended: false },
-    { id: "u_creator", name: "Creator Cleo", email: "creator@minitok.app", password: "Creator#123", role: "creator", verified: true, created: Date.now() - 86400000 * 15, suspended: false }
+    { id: "u_admin", name: "Root Owner", email: ROOT_EMAIL, username: "admin", password: "admin", role: "root_super_admin", root: true, verified: true, created: Date.now() - 86400000 * 40, suspended: false, status: "active", lastLogin: null, lastActivity: null },
+    { id: "u_mod", name: "Moderator Mia", email: "mod@minitok.app", password: "Mod#12345", role: "moderator", verified: true, created: Date.now() - 86400000 * 30, suspended: false, status: "active", lastLogin: null, lastActivity: null },
+    { id: "u_parent", name: "Parent Sam", email: "parent@minitok.app", password: "Parent#123", role: "parent", verified: true, created: Date.now() - 86400000 * 20, pin: "1234", suspended: false, status: "active", lastLogin: null, lastActivity: null },
+    { id: "u_creator", name: "Creator Cleo", email: "creator@minitok.app", password: "Creator#123", role: "creator", verified: true, created: Date.now() - 86400000 * 15, suspended: false, status: "active", lastLogin: null, lastActivity: null }
   ];
 
-  // Default permission sets per role. Super Admin's are fixed in code; others are editable by Super Admin.
+  // Default permission sets per role. Root Super Admin's are fixed in code; others are editable by Super Admin.
   const DEFAULT_ROLE_PERMS = {
+    root_super_admin: ["master", "admin", "moderator", "creator", "parent", "child", "settings", "owner"],
     parent: ["parent", "child", "settings"],
     child: ["child"],
     creator: ["creator", "settings"],
@@ -118,8 +119,8 @@
         if (v.thumbImg === undefined) v.thumbImg = sample ? sample.thumbImg : "";
         if (!v.url && sample && sample.url) v.url = sample.url;
         if (!Array.isArray(v.hashtags)) v.hashtags = sample ? sample.hashtags : ["#kids"];
-        if (v.likes === undefined) v.likes = sample ? sample.likes : 0;
-        if (v.comments === undefined) v.comments = sample ? sample.comments : 0;
+        if (v.likes === undefined) v.likes = 0;
+        if (v.comments === undefined) v.comments = 0;
         if (v.visible === undefined) v.visible = true;
       });
     }
@@ -135,16 +136,17 @@
     let root = d.users.find(u => u.root === true)
       || d.users.find(u => u.email && u.email.toLowerCase() === ROOT_EMAIL)
       || d.users.find(u => u.username && u.username.toLowerCase() === "admin")
-      || d.users.find(u => u.role === "super_admin");
+      || d.users.find(u => u.role === "super_admin" || u.role === "root_super_admin");
     if (!root) {
       root = { ...SAMPLE_USERS[0], created: Date.now() };
       d.users.unshift(root);
     }
-    root.role = "super_admin";
+    root.role = "root_super_admin";
     root.root = true;
     root.username = "admin";
     root.verified = true;
     root.suspended = false;
+    root.status = "active";
     root.password = "admin"; // plain value; auth.js hashes it on the first successful login
     delete root.passwordHash;
 
@@ -153,17 +155,22 @@
       if (u !== root) {
         if (u.username === "admin") delete u.username;
         if (u.root) delete u.root;
-        if (u.role === "super_admin") u.role = "admin";
+        if (u.role === "root_super_admin") u.role = "admin";
       }
       if (u.suspended === undefined) u.suspended = false;
+      // New unified status model, derived from the old suspended flag for existing accounts.
+      if (!u.status) u.status = u.suspended ? "suspended" : "active";
+      if (u.lastLogin === undefined) u.lastLogin = null;
+      if (u.lastActivity === undefined) u.lastActivity = null;
+      u.suspended = u.status !== "active"; // keep the legacy flag in sync for older checks
     });
 
     // Keep Super Admin permissions complete even if older data was saved without them.
     d.rolePerms = d.rolePerms || {};
-    d.rolePerms.super_admin = DEFAULT_ROLE_PERMS.super_admin.slice();
     Object.keys(DEFAULT_ROLE_PERMS).forEach(r => {
       if (!Array.isArray(d.rolePerms[r])) d.rolePerms[r] = DEFAULT_ROLE_PERMS[r].slice();
     });
+    d.rolePerms.root_super_admin = DEFAULT_ROLE_PERMS.root_super_admin.slice(); // fixed in code
 
     // Platform settings: fill in any new keys without losing values the owner already set.
     d.settings = Object.assign({}, DEFAULT_SETTINGS, d.settings || {});
@@ -220,6 +227,7 @@
     DEFAULT_ROLE_PERMS,
     DEFAULT_SETTINGS,
     ROOT_EMAIL,
+    STATUSES: ["active", "inactive", "suspended", "pending", "banned"],
     catName: id => (CATEGORIES.find(c => c.id === id) || { name: id }).name,
     catIcon: id => (CATEGORIES.find(c => c.id === id) || { icon: "🎈" }).icon
   };

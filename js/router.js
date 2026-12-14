@@ -40,6 +40,26 @@
   function render() {
     const root = app();
     if (!root) return;
+
+    // Public pages are indexable; admin pages switch this to noindex when they render.
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.setAttribute("name", "robots");
+      document.head.appendChild(robots);
+    }
+    robots.setAttribute("content", "index, follow");
+
+    // Track last activity for the signed-in user (throttled to once per minute).
+    const u = MiniAuth.currentUser();
+    if (u) {
+      const acc = MiniDB.get().users.find(x => x.id === u.id);
+      if (acc && (!acc.lastActivity || Date.now() - acc.lastActivity > 60000)) {
+        acc.lastActivity = Date.now();
+        MiniDB.save();
+      }
+    }
+
     const hit = match(location.hash);
     if (!hit) { notFound(root); return; }
     const { route: r, params } = hit;

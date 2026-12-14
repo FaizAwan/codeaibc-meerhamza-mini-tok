@@ -13,12 +13,14 @@
     creator: "#/creator/dashboard",
     moderator: "#/moderator/dashboard",
     admin: "#/admin/dashboard",
-    super_admin: "#/master/dashboard"
+    super_admin: "#/master/dashboard",
+    root_super_admin: "#/master/dashboard"
   };
 
   const ROLE_LABEL = {
     child: "Child", parent: "Parent", creator: "Creator",
-    moderator: "Moderator", admin: "Admin", super_admin: "Super Admin"
+    moderator: "Moderator", admin: "Admin", super_admin: "Super Admin",
+    root_super_admin: "Root Super Admin"
   };
 
   async function sha256(text) {
@@ -32,18 +34,18 @@
     return db.sessionUser || null;
   }
 
-  // Super Admin (and the Root Owner) always has full access to every page,
+  // Root Super Admin and Super Admin always have full access to every page,
   // regardless of what the editable role table says.
   function can(perm) {
     const u = currentUser();
     if (!u) return false;
-    if (u.role === "super_admin") return true;
+    if (u.role === "root_super_admin" || u.role === "super_admin") return true;
     return perms(u.role).includes(perm);
   }
 
   function isSuperAdmin(user) {
     const u = user || currentUser();
-    return !!u && u.role === "super_admin";
+    return !!u && (u.role === "super_admin" || u.role === "root_super_admin");
   }
 
   function homeFor(role) { return HOME[role] || "#/login"; }
@@ -56,15 +58,28 @@
     );
   }
 
+  // Message shown when a login is blocked by the account status.
+  function statusBlockMessage(status) {
+    return {
+      suspended: "This account is suspended. Please contact the platform owner.",
+      inactive: "This account is deactivated. Please contact the platform owner.",
+      banned: "This account has been banned.",
+      pending: "Your account is awaiting verification. Please check back later."
+    }[status] || null;
+  }
+
   async function login(identifier, password) {
     const db = MiniDB.get();
     const user = findAccount(identifier);
     if (!user) return { ok: false, error: "No account found with that username or email." };
-    if (user.suspended) return { ok: false, error: "This account is suspended. Please contact the platform owner." };
+    const blocked = statusBlockMessage(user.status);
+    if (blocked) return { ok: false, error: blocked };
     const hashed = await sha256(password);
     const matches = user.passwordHash ? user.passwordHash === hashed : user.password === password;
     if (!matches) return { ok: false, error: "Wrong password. Please try again." };
     if (!user.passwordHash) { user.passwordHash = hashed; delete user.password; }
+    user.lastLogin = Date.now();
+    user.lastActivity = Date.now();
     db.sessionUser = { id: user.id, name: user.name, email: user.email, role: user.role, at: Date.now() };
     MiniDB.audit("login", user.email, user.id);
     MiniDB.save();
@@ -80,7 +95,8 @@
     const user = {
       id: MiniDB.uid("u"), name: data.name, email: data.email, role: data.role || "parent",
       passwordHash: await sha256(data.password), verified: data.role !== "creator",
-      created: Date.now(), pin: data.pin || null, suspended: false
+      created: Date.now(), pin: data.pin || null, suspended: false, status: "active",
+      lastLogin: null, lastActivity: null
     };
     db.users.push(user);
     MiniDB.audit("register", user.email + " (" + user.role + ")", user.id);
@@ -117,6 +133,6 @@
 
   window.MiniAuth = {
     sha256, currentUser, can, homeFor, login, register, logout, resetPassword, verifyPin,
-    isSuperAdmin, perms, findAccount, ROLE_LABEL, HOME
+    isSuperAdmin, perms, findAccount, statusBlockMessage, ROLE_LABEL, HOME
   };
 })();

@@ -1,0 +1,167 @@
+/* My Achievement Room: 3D trophy-room hero, badge grid, detail modal, timeline,
+   certificates and print layout. Built on the existing MiniTok design tokens. */
+
+/* ----- 3D trophy room hero ----- */
+.ar-scene {
+  position: relative; border-radius: var(--radius); overflow: hidden;
+  min-height: 220px; padding: 26px 18px 18px; text-align: center;
+  background:
+    radial-gradient(420px 200px at 50% 0%, rgba(255, 220, 130, .45), transparent 70%),
+    linear-gradient(180deg, #3b2f63 0%, #5a4a8f 55%, #7b61d9 100%);
+  color: #fff; perspective: 700px; margin-bottom: 18px;
+}
+.ar-spotlight {
+  position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
+  width: 320px; height: 260px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,236,170,.5), transparent 72%);
+  animation: arGlow 5s ease-in-out infinite;
+}
+@keyframes arGlow { 0%,100% { opacity: .7; } 50% { opacity: 1; } }
+.ar-particle {
+  position: absolute; bottom: -12px; font-size: 14px; opacity: .8; pointer-events: none;
+  animation: arRise linear infinite;
+}
+@keyframes arRise { to { transform: translateY(-260px) rotate(40deg); opacity: 0; } }
+.ar-shelf-wrap { position: relative; display: inline-block; transform: rotateX(8deg); }
+.ar-shelf {
+  display: flex; gap: 18px; justify-content: center; align-items: flex-end;
+  padding: 10px 22px 0; border-radius: 10px;
+  background: linear-gradient(180deg, #8a6f4d, #5d4a30);
+  box-shadow: 0 14px 24px rgba(0,0,0,.35);
+}
+.ar-shelf + .ar-shelf { margin-top: 6px; }
+.ar-trophy {
+  font-size: 40px; display: inline-block; transform: translateZ(30px);
+  animation: float 4s ease-in-out infinite; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35));
+}
+.ar-trophy.dim { filter: grayscale(1) brightness(.7) drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+.ar-shelf-title { font-family: var(--font-display); font-size: clamp(22px, 4vw, 32px); font-weight: 800; margin: 10px 0 4px; position: relative; }
+.ar-shelf-sub { opacity: .9; font-size: 15px; position: relative; }
+
+/* ----- Summary chips ----- */
+.ar-summary { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 0 0 16px; }
+.ar-progress-card { max-width: 520px; margin: 0 auto 18px; }
+.ar-bar {
+  height: 16px; border-radius: 999px; background: #f1ecfa; border: 1px solid var(--border);
+  overflow: hidden; margin-top: 8px;
+}
+.ar-bar-fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--primary));
+  transition: width .5s ease;
+}
+
+/* ----- Achievement grid ----- */
+.ar-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 560px) { .ar-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .ar-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1200px) { .ar-grid { grid-template-columns: repeat(4, 1fr); } }
+.ar-item {
+  position: relative; text-align: center; padding: 18px 12px 14px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 8px; align-items: center; width: 100%;
+  border: 2px solid var(--border); font: inherit; color: var(--text);
+  animation: fadeUp .4s ease both;
+}
+.ar-item:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.ar-item:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; }
+.ar-item.locked { filter: grayscale(.9); opacity: .75; cursor: default; }
+.ar-item .ar-ic { font-size: 46px; line-height: 1; position: relative; }
+.ar-item.unlocked .ar-ic { animation: float 4s ease-in-out infinite; }
+.ar-item .ar-shine {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden;
+}
+.ar-item.unlocked .ar-shine::after {
+  content: ""; position: absolute; top: -60%; left: -30%; width: 40%; height: 220%;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.65), transparent);
+  transform: rotate(15deg); animation: arShine 4.5s ease-in-out infinite;
+}
+@keyframes arShine { 0%, 60%, 100% { left: -40%; } 30% { left: 110%; } }
+.ar-lock {
+  position: absolute; top: 10px; right: 10px; font-size: 18px;
+  background: rgba(43,35,80,.12); border-radius: 50%; width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ar-type { font-size: 12px; font-weight: 800; color: var(--muted); }
+.ar-hint { font-size: 12px; color: var(--muted); }
+.ar-skeleton {
+  height: 170px; border-radius: var(--radius);
+  background: linear-gradient(90deg, #f1ecfa 25%, #faf7ff 50%, #f1ecfa 75%);
+  background-size: 200% 100%; animation: arShimmer 1.2s linear infinite;
+}
+@keyframes arShimmer { to { background-position: -200% 0; } }
+
+/* ----- Detail modal ----- */
+.ar-backdrop {
+  position: fixed; inset: 0; z-index: 190; background: rgba(43,35,80,.5);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.ar-modal {
+  background: var(--surface); border-radius: var(--radius); padding: 26px 22px;
+  width: 100%; max-width: 420px; box-shadow: var(--shadow-lg); text-align: center;
+  position: relative; animation: popIn .25s ease both; max-height: 90vh; overflow-y: auto;
+}
+.ar-modal .ar-ic { font-size: 72px; line-height: 1; }
+.ar-close {
+  position: absolute; top: 10px; right: 10px; width: 44px; height: 44px;
+  border-radius: 12px; border: 2px solid var(--border); background: #fff;
+  cursor: pointer; font-size: 17px;
+}
+.ar-close:focus-visible { outline: 3px solid var(--secondary); }
+.ar-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.ar-confetti span {
+  position: absolute; top: -12px; font-size: 14px; animation: arFall 1.6s ease-in forwards;
+}
+@keyframes arFall { to { transform: translateY(420px) rotate(320deg); opacity: 0; } }
+
+/* ----- Timeline ----- */
+.ar-timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.ar-timeline::before {
+  content: ""; position: absolute; left: 21px; top: 8px; bottom: 8px;
+  width: 3px; border-radius: 3px; background: var(--border);
+}
+.ar-timeline li {
+  position: relative; display: flex; gap: 14px; align-items: flex-start;
+  padding: 10px 0 10px 0;
+}
+.ar-tl-icon {
+  width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; z-index: 1;
+  background: var(--surface); border: 2px solid var(--secondary);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 20px;
+}
+.ar-timeline .when { color: var(--muted); font-size: 12px; font-weight: 700; }
+
+/* ----- Certificates ----- */
+.ar-cert-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+.ar-cert-preview {
+  border: 8px double var(--accent); border-radius: var(--radius-sm); padding: 22px 16px;
+  background: #fffdf5; text-align: center;
+}
+.ar-cert-preview .big { font-size: 44px; }
+
+/* ----- Print: only the certificate sheet is printed ----- */
+#print-area { display: none; }
+@media print {
+  body > *:not(#print-area) { display: none !important; }
+  #print-area { display: block !important; }
+  body { background: #fff; }
+}
+.ar-print-sheet {
+  border: 10px double #b8860b; padding: 40px 30px; text-align: center;
+  font-family: var(--font-display); color: #2b2350; background: #fffdf5;
+}
+.ar-print-sheet h1 { font-size: 34px; margin: 8px 0; }
+.ar-print-sheet .name { font-size: 28px; font-weight: 800; border-bottom: 2px solid #b8860b; display: inline-block; padding: 0 24px 4px; margin: 12px 0; }
+
+/* Parent overview mini grid */
+.ar-mini-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+.ar-mini {
+  width: 52px; height: 52px; border-radius: 14px; border: 2px solid var(--border);
+  background: #fff; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 24px; position: relative;
+}
+.ar-mini.locked { filter: grayscale(1); opacity: .45; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-spotlight, .ar-trophy, .ar-item.unlocked .ar-ic, .ar-item.unlocked .ar-shine::after,
+  .ar-particle, .ar-skeleton { animation: none !important; }
+}

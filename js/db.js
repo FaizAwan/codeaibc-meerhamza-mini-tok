@@ -117,6 +117,27 @@
   // in older saved catalogs (an admin can still unpublish or disable them afterwards).
   const NOW_PLAYABLE = ["shapes", "animal", "bubble", "coloring", "maze"];
 
+  // ----- Achievement definitions (seeded starter set; admins can edit them later) -----
+  // criteria.kind: plays | score | sessions | coins | stars | drawings | variety
+  // criteria.game: optional game id (for plays / score). criteria.value: the target number.
+  const ACH_DEFS = [
+    { id: "a_first", name: "First Steps", desc: "Play your very first game in the Games Zone.", icon: "🐣", type: "trophy", criteria: { kind: "plays", game: "", value: 1 }, points: 10, active: true },
+    { id: "a_curious", name: "Curious Cub", desc: "Finish 5 game sessions. Exploration earns rewards!", icon: "🧭", type: "trophy", criteria: { kind: "sessions", game: "", value: 5 }, points: 20, active: true },
+    { id: "a_marathon", name: "Game Marathon", desc: "Finish 20 game sessions. You are on fire!", icon: "🔥", type: "trophy", criteria: { kind: "sessions", game: "", value: 20 }, points: 50, active: true },
+    { id: "a_abc", name: "Alphabet Star", desc: "Score 8 or more in the ABC Alphabet Game.", icon: "🔤", type: "badge", criteria: { kind: "score", game: "abc", value: 8 }, points: 25, active: true },
+    { id: "a_math", name: "Math Whiz", desc: "Score 12 or more in Math Challenge.", icon: "➕", type: "badge", criteria: { kind: "score", game: "mathc", value: 12 }, points: 30, active: true },
+    { id: "a_bubble", name: "Bubble Buster", desc: "Pop 25 bubbles in one round of Bubble Pop.", icon: "🫧", type: "badge", criteria: { kind: "score", game: "bubble", value: 25 }, points: 25, active: true },
+    { id: "a_maze", name: "Maze Runner", desc: "Escape the Maze Adventure 3 times.", icon: "🌀", type: "badge", criteria: { kind: "plays", game: "maze", value: 3 }, points: 25, active: true },
+    { id: "a_shapes", name: "Shape Master", desc: "Score 7 or more in Shape Matching.", icon: "🔺", type: "badge", criteria: { kind: "score", game: "shapes", value: 7 }, points: 20, active: true },
+    { id: "a_animal", name: "Animal Friend", desc: "Score 7 or more in Animal Matching.", icon: "🐼", type: "badge", criteria: { kind: "score", game: "animal", value: 7 }, points: 20, active: true },
+    { id: "a_coins", name: "Coin Collector", desc: "Save up 100 coins from games.", icon: "🪙", type: "trophy", criteria: { kind: "coins", game: "", value: 100 }, points: 40, active: true },
+    { id: "a_stars", name: "Star Collector", desc: "Collect 10 stars across all games.", icon: "⭐", type: "trophy", criteria: { kind: "stars", game: "", value: 10 }, points: 40, active: true },
+    { id: "a_artist", name: "Little Artist", desc: "Save your first drawing in the Drawing Pad gallery.", icon: "🖍️", type: "badge", criteria: { kind: "drawings", game: "", value: 1 }, points: 15, active: true },
+    { id: "a_gallery", name: "Gallery Artist", desc: "Save 5 drawings in your gallery.", icon: "🖼️", type: "trophy", criteria: { kind: "drawings", game: "", value: 5 }, points: 35, active: true },
+    { id: "a_diploma", name: "Learning Diploma", desc: "Play 5 different games. A true all-rounder!", icon: "🎓", type: "certificate", criteria: { kind: "variety", game: "", value: 5 }, points: 60, active: true },
+    { id: "a_superstar", name: "Super Star Certificate", desc: "Collect 15 stars across all games.", icon: "🌟", type: "certificate", criteria: { kind: "stars", game: "", value: 15 }, points: 80, active: true }
+  ];
+
   function freshDb() {
     return {
       users: SAMPLE_USERS.map(u => ({ ...u })),
@@ -127,6 +148,8 @@
       videos: SAMPLE_VIDEOS.map(v => ({ ...v })),
       games: GAMES.map(g => ({ ...g })),
       gameCats: GAME_CATS.map(c => ({ ...c })),
+      achDefs: ACH_DEFS.map(a => ({ ...a, criteria: { ...a.criteria } })),
+      achEarned: [],
       reports: [],
       reviews: [],
       favorites: [],
@@ -171,6 +194,12 @@
       if (g) g.playable = true;
     });
     if (!Array.isArray(d.gameCats) || !d.gameCats.length) d.gameCats = GAME_CATS.map(c => ({ ...c }));
+
+    // Achievements: seed the starter set on first run, then only merge in newly shipped
+    // definitions. Admin edits and earned records are never overwritten.
+    if (!Array.isArray(d.achDefs)) d.achDefs = [];
+    ACH_DEFS.forEach(a => { if (!d.achDefs.some(x => x.id === a.id)) d.achDefs.push({ ...a, criteria: { ...a.criteria } }); });
+    if (!Array.isArray(d.achEarned)) d.achEarned = [];
 
     // Fill in thumbnails and playable demo URLs for older saved videos (never overwrites an existing value).
     if (Array.isArray(d.videos)) {
@@ -303,6 +332,7 @@
     ROOT_EMAIL,
     GAMES,
     GAME_CATS,
+    ACH_DEFS,
     STATUSES: ["active", "inactive", "suspended", "pending", "banned"],
     catName: id => (CATEGORIES.find(c => c.id === id) || { name: id }).name,
     catIcon: id => (CATEGORIES.find(c => c.id === id) || { icon: "🎈" }).icon,

@@ -3,14 +3,17 @@
   const esc = MiniUI.esc;
 
   const NAV = {
-    // Child accounts get their own sidebar; the Games entry (gamepad icon) is always visible.
+    // Child accounts get their own sidebar; the Games entry (gamepad icon) is a permanent entry,
+    // and My Achievement Room (trophy) is linked right after it.
     child: [
-      ["#/child/dashboard", "🏠", "Home"], ["#/games", "🎮", "Games"], ["#/favorites", "⭐", "Favorites"],
+      ["#/child/dashboard", "🏠", "Home"], ["#/games", "🎮", "Games"], ["#/achievements", "🏆", "Achievements"],
+      ["#/favorites", "⭐", "Favorites"],
       ["#/history", "🕘", "History"], ["#/profile", "👤", "Profile"]
     ],
     parent: [
       ["#/parent", "🏠", "Overview"], ["#/parent/children", "👧", "Child Profiles"], ["#/parent/screen-time", "⏱️", "Screen Time"],
       ["#/parent/gaming", "🎮", "Games & Limits"], ["#/parent/game-history", "🕹️", "Gaming History"],
+      ["#/parent/achievements", "🏆", "Achievements"],
       ["#/parent/history", "🕘", "Watch History"], ["#/parent/approved", "✅", "Approved Videos"], ["#/parent/blocked", "⛔", "Blocked Videos"],
       ["#/parent/approval", "🔐", "Content Approval"], ["#/parent/comments", "💬", "Comment Approval"], ["#/parent/reports", "📊", "Activity Reports"],
       ["#/parent/notifications", "🔔", "Notifications"], ["#/parent/pin", "🔢", "Parental PIN"], ["#/parent/settings", "⚙️", "Account Settings"]

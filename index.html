@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/games.css" />
   <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/achievements.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Three.js loaded as an ES module (classic build/three.min.js is deprecated). Exposes window.THREE. -->
   <script type="module">
@@ -76,6 +77,8 @@
   <script src="js/master.js"></script>
   <script src="js/master-content.js"></script>
   <script src="js/master-games.js"></script>
+  <!-- Achievement Room: must load after master.js (uses MiniMaster.page) and games.js (uses MiniGames.myChild). -->
+  <script src="js/pages/achievements.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

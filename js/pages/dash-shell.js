@@ -3,6 +3,11 @@
   const esc = MiniUI.esc;
 
   const NAV = {
+    // Child accounts get their own sidebar; the Games entry (gamepad icon) is always visible.
+    child: [
+      ["#/child/dashboard", "🏠", "Home"], ["#/games", "🎮", "Games"], ["#/favorites", "⭐", "Favorites"],
+      ["#/history", "🕘", "History"], ["#/profile", "👤", "Profile"]
+    ],
     parent: [
       ["#/parent", "🏠", "Overview"], ["#/parent/children", "👧", "Child Profiles"], ["#/parent/screen-time", "⏱️", "Screen Time"],
       ["#/parent/gaming", "🎮", "Games & Limits"], ["#/parent/game-history", "🕹️", "Gaming History"],
@@ -28,8 +33,8 @@
     ]
   };
 
-  const ROLE_TITLE = { parent: "Parent Dashboard", creator: "Creator Studio", moderator: "Moderation Desk", admin: "Super Admin" };
-  const ROLE_ICON = { parent: "👨‍👩‍👧", creator: "🎨", moderator: "🛡️", admin: "🧠" };
+  const ROLE_TITLE = { child: "Kids Zone", parent: "Parent Dashboard", creator: "Creator Studio", moderator: "Moderation Desk", admin: "Super Admin" };
+  const ROLE_ICON = { child: "🧒", parent: "👨‍👩‍👧", creator: "🎨", moderator: "🛡️", admin: "🧠" };
 
   // Renders the sidebar + main area into `el`, then calls `body(mainEl)` to fill the content.
   function layout(el, role, activeHash, body) {

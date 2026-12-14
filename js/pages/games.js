@@ -1,5 +1,7 @@
 /* Games Zone hub: catalog cards, categories, favourites, sections — plus the three legacy
    mini-games (Memory Match, Math Quiz, Tap the Mole) that keep their existing routes.
+   The hub renders inside the shared child sidebar layout so the Games entry stays visible
+   and highlighted, and shows Featured / Educational / Puzzle / Creative / Fun / Brain sections.
    The five Phase-1 zone games live in games-zone.js / games-zone2.js via #/games/play/:id. */
 (function () {
   const R = MiniRouter.route;
@@ -75,11 +77,12 @@
     const favIds = (db.favGames || []).filter(f => f.childId === child.id).map(f => f.gameId);
     const sessions = (db.gameSessions || []).filter(s => s.childId === child.id);
     const playsOf = id => sessions.filter(s => s.gameId === id).length;
-    const lastPlayed = id => sessions.filter(s => s.gameId === id).reduce((m, s) => Math.max(m, s.at), 0);
+    const lastPlayed = id => sessions.filter(s => s.gameId === id).reduce((mx, s) => Math.max(mx, s.at), 0);
 
     const filter = window.__gzCat || "all";
     const shown = filter === "all" ? avail : avail.filter(g => g.cat === filter);
 
+    const featured = avail.filter(g => g.playable);
     const recent = avail.filter(g => lastPlayed(g.id)).sort((a, b) => lastPlayed(b.id) - lastPlayed(a.id)).slice(0, 4);
     const popular = avail.slice().sort((a, b) => playsOf(b.id) - playsOf(a.id)).filter(g => playsOf(g.id) > 0).slice(0, 4);
     const recommended = avail.filter(g => !playsOf(g.id)).slice(0, 4);
@@ -121,12 +124,14 @@
         (list.length ? `<div class="gz-grid">${list.map(card).join("")}</div>` : MiniDash.emptyState(emptyIcon, emptyText));
     }
 
-    el.innerHTML = `
+    // Render inside the shared child sidebar layout: the 🎮 Games entry stays visible and active.
+    MiniDash.layout(el, "child", "#/games", (main) => {
+      main.innerHTML = `
       <div class="container-kid has-bottomnav">
         <section class="glass" style="padding:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
           <div class="mascot-big" style="font-size:64px">🎮</div>
           <div style="flex:1;min-width:200px">
-            <h1 style="margin:0 0 4px">Game time, ${esc(child.name)}! 🌈</h1>
+            <h1 style="margin:0 0 4px">Games Zone — play time, ${esc(child.name)}! 🌈</h1>
             <p class="hint" style="margin:0">Play, learn and beat your own high score.${eduOnly ? " Educational mode is on." : ""}</p>
           </div>
           <span class="gz-timechip ${left <= 5 ? "low" : ""}" role="status">⏱️ ${left} min left today</span>
@@ -136,8 +141,12 @@
           <button class="cat-chip ${filter === "all" ? "active" : ""}" data-cat="all">🎮 All</button>
           ${cats.map(c => `<button class="cat-chip ${filter === c.id ? "active" : ""}" data-cat="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</button>`).join("")}
         </div>
-        <h2 class="section-title">🎯 ${filter === "all" ? "All games" : esc(MiniDB.gameCat(filter).name)} (${shown.length})</h2>
-        ${shown.length ? `<div class="gz-grid">${shown.map(card).join("")}</div>` : MiniDash.emptyState("🎮", "No games in this category for you yet.")}
+        <h2 class="section-title">⭐ Featured games</h2>
+        ${featured.length ? `<div class="gz-grid">${featured.map(card).join("")}</div>` : MiniDash.emptyState("🎮", "No featured games are available for you right now.")}
+        ${filter === "all"
+          ? cats.map(c => section(`${esc(c.icon)} ${esc(c.name)} games`, avail.filter(g => g.cat === c.id), "🎮", `No ${c.name.toLowerCase()} games for you yet.`)).join("")
+          : `<h2 class="section-title">${esc(MiniDB.gameCat(filter).icon)} ${esc(MiniDB.gameCat(filter).name)} (${shown.length})</h2>` +
+            (shown.length ? `<div class="gz-grid">${shown.map(card).join("")}</div>` : MiniDash.emptyState("🎮", "No games in this category for you yet."))}
         ${section("🕘 Recently played", recent, "🕹️", "Play a game and it will show up here!")}
         ${section("🔥 Popular games", popular, "🔥", "Be the first to play this week!")}
         ${section("💡 Recommended for you", recommended, "💡", "You have played everything available!")}
@@ -148,35 +157,37 @@
           ${card({ id: "legacy-math", name: "Math Quiz (classic)", cat: "educational", age: 5, icon: "🔢", desc: "60-second addition sprint.", playable: true, status: "published", enabled: true })}
           ${card({ id: "legacy-mole", name: "Tap the Mole (classic)", cat: "fun", age: 3, icon: "🐹", desc: "Tap the mole before it hides!", playable: true, status: "published", enabled: true })}
         </div>
-      </div>
-      ${bottomNav("#/games")}`;
+      </div>`;
 
-    // Legacy cards route to the classic games.
-    const legacy = { "legacy-memory": "#/games/memory", "legacy-math": "#/games/math", "legacy-mole": "#/games/mole" };
+      // Legacy cards route to the classic games.
+      const legacy = { "legacy-memory": "#/games/memory", "legacy-math": "#/games/math", "legacy-mole": "#/games/mole" };
 
-    el.querySelectorAll("[data-cat]").forEach(c => c.onclick = () => { window.__gzCat = c.dataset.cat; MiniRouter.render(); });
-    el.querySelectorAll("[data-fav]").forEach(b => b.onclick = () => {
-      const id = b.dataset.fav;
-      db.favGames = db.favGames || [];
-      const i = db.favGames.findIndex(f => f.childId === child.id && f.gameId === id);
-      if (i >= 0) db.favGames.splice(i, 1);
-      else db.favGames.push({ childId: child.id, gameId: id });
-      MiniDB.save();
-      MiniRouter.render();
+      main.querySelectorAll("[data-cat]").forEach(c => c.onclick = () => { window.__gzCat = c.dataset.cat; MiniRouter.render(); });
+      main.querySelectorAll("[data-fav]").forEach(b => b.onclick = () => {
+        const id = b.dataset.fav;
+        db.favGames = db.favGames || [];
+        const i = db.favGames.findIndex(f => f.childId === child.id && f.gameId === id);
+        if (i >= 0) db.favGames.splice(i, 1);
+        else db.favGames.push({ childId: child.id, gameId: id });
+        MiniDB.save();
+        MiniRouter.render();
+      });
+      main.querySelectorAll("[data-flag]").forEach(b => b.onclick = async () => {
+        const g = (db.games || []).find(x => x.id === b.dataset.flag);
+        const ok = await MiniUI.confirmDialog("Report " + ((g && g.name) || "this game") + " to a grown-up?");
+        if (!ok) return;
+        db.reports.unshift({ id: MiniDB.uid("rp"), type: "game", gameId: b.dataset.flag, userId: user.id, message: "Game reported: " + ((g && g.name) || b.dataset.flag), status: "open", at: Date.now() });
+        MiniDB.save();
+        MiniUI.toast("Thanks for telling us 🚩");
+      });
+      main.querySelectorAll(".gz-card[data-game]").forEach(c => {
+        const id = c.dataset.game;
+        if (!legacy[id]) return; // real zone cards navigate via their Play now link
+        c.querySelectorAll(".gz-play").forEach(p => p.onclick = e => { e.preventDefault(); MiniRouter.go(legacy[id]); });
+      });
     });
-    el.querySelectorAll("[data-flag]").forEach(b => b.onclick = async () => {
-      const g = (db.games || []).find(x => x.id === b.dataset.flag);
-      const ok = await MiniUI.confirmDialog("Report " + ((g && g.name) || "this game") + " to a grown-up?");
-      if (!ok) return;
-      db.reports.unshift({ id: MiniDB.uid("rp"), type: "game", gameId: b.dataset.flag, userId: user.id, message: "Game reported: " + ((g && g.name) || b.dataset.flag), status: "open", at: Date.now() });
-      MiniDB.save();
-      MiniUI.toast("Thanks for telling us 🚩");
-    });
-    el.querySelectorAll(".gz-card[data-game]").forEach(c => {
-      const id = c.dataset.game;
-      if (!legacy[id]) return; // real zone cards navigate via their Play now link
-      c.querySelectorAll(".gz-play").forEach(p => p.onclick = e => { e.preventDefault(); MiniRouter.go(legacy[id]); });
-    });
+    // Keep the thumb-friendly bottom navigation on phones (Games tab highlighted).
+    el.insertAdjacentHTML("beforeend", bottomNav("#/games"));
   });
 
   // Shared stage: a card area where each game renders and a Back button.

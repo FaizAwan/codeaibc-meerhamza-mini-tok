@@ -1,4 +1,6 @@
-/* Child dashboard (#/child/dashboard), the TikTok-style vertical swipe feed (#/feed) and the other child pages. */
+/* Child dashboard (#/child/dashboard), the TikTok-style vertical swipe feed (#/feed) and the other child pages.
+   The dashboard uses the shared sidebar layout (MiniDash.layout) so the Games entry is always visible;
+   the feed and list pages keep the mobile bottom navigation. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -50,7 +52,10 @@
     const favs = db.favorites.filter(f => f.userId === user.id).length;
     const notes = db.notifications.filter(n => n.userId === user.id && !n.read).length;
     const published = safeVideos(user);
-    el.innerHTML = `
+
+    // Shared sidebar layout: Games (gamepad) is a permanent, highlighted-when-active entry.
+    MiniDash.layout(el, "child", "#/child/dashboard", (main) => {
+      main.innerHTML = `
       <div class="container-kid has-bottomnav">
         <section class="glass" style="padding:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
           <div class="mascot-big" style="font-size:72px">${esc(child.avatar || "🦊")}</div>
@@ -72,9 +77,11 @@
         <div class="chips">${MiniDB.CATEGORIES.map(c => `<a class="cat-chip" href="#/explore" data-go="#/explore">${c.icon} ${esc(c.name)}</a>`).join("")}</div>
         <h2 class="section-title">🎬 Videos for you</h2>
         <div class="grid-videos">${published.slice(0, 8).map(MiniUI.videoCard).join("")}</div>
-      </div>
-      ${bottomNav("#/child/dashboard")}`;
-    window.__playlist = published;
+      </div>`;
+      window.__playlist = published;
+    });
+    // Keep the thumb-friendly bottom navigation on phones.
+    el.insertAdjacentHTML("beforeend", bottomNav("#/child/dashboard"));
   });
 
   // ---------- NOTIFICATIONS ----------

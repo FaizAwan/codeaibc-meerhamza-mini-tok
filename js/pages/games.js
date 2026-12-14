@@ -1,5 +1,6 @@
 /* Kids games: Memory Match, Math Quiz and Tap the Mole, plus the Games hub that also links the
-   money-maths games in games-money.js. Scores are saved per child in MiniDB. */
+   money-maths games (games-money.js) and the budget games (games-budget.js).
+   Scores are saved per child in MiniDB. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -48,15 +49,20 @@
     clearInterval(window.__gamePopTimer);
   }
 
-  // Shared with games-money.js so the money games use the same stage and navigation.
+  // Shared with games-money.js and games-budget.js so every game uses the same stage and navigation.
   window.MiniGames = { myChild, scores, saveScore, bestScore, bottomNav, cleanup };
+
+  const GAME_NAMES = {
+    memory: "🧠 Memory Match", math: "🔢 Math Quiz", mole: "🐹 Tap the Mole",
+    coinquiz: "🪙 Coin Quiz", changemaker: "🧾 Change Maker", goalmatch: "🐷 Savings Goal",
+    budget: "💰 Budget Challenge", runner: "🏃 Savings Runner"
+  };
 
   // ---------- GAMES HUB ----------
   R("games", { perm: "child" }, (el) => {
     cleanup();
     const user = MiniAuth.currentUser();
     const child = myChild(user);
-    const db = MiniDB.get();
     const coins = child.coins || 0;
     const best = {
       memory: bestScore(user, "memory"),
@@ -64,9 +70,19 @@
       mole: bestScore(user, "mole"),
       coinquiz: bestScore(user, "coinquiz"),
       changemaker: bestScore(user, "changemaker"),
-      goalmatch: bestScore(user, "goalmatch")
+      goalmatch: bestScore(user, "goalmatch"),
+      budget: bestScore(user, "budget"),
+      runner: bestScore(user, "runner")
     };
     const fmtBest = (v, unit) => v ? v + " " + unit : "not played yet";
+    // A game card: emoji, title, description, difficulty badge, best score.
+    const card = (id, icon, title, desc, diff, bestText) => `
+      <div class="card game-card" data-game="${id}" role="button" tabindex="0" aria-label="Play ${title}">
+        <div style="font-size:44px">${icon}</div><h3 style="margin:8px 0 2px">${title}</h3>
+        <span class="badge badge-info" style="margin-bottom:6px">Level: ${diff}</span>
+        <p class="hint">${desc}</p>
+        <p class="hint"><strong>Best:</strong> ${bestText}</p>
+      </div>`;
     el.innerHTML = `
       <div class="container-kid has-bottomnav">
         <section class="glass" style="padding:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
@@ -79,39 +95,17 @@
         </section>
         <h2 class="section-title">💰 Money maths</h2>
         <div class="grid-videos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:8px">
-          <div class="card game-card" data-game="coinquiz" role="button" tabindex="0" aria-label="Play Coin Quiz">
-            <div style="font-size:44px">🪙</div><h3 style="margin:8px 0 2px">Coin Quiz</h3>
-            <p class="hint">Questions about saving, spending and budgeting.</p>
-            <p class="hint"><strong>Best:</strong> ${fmtBest(best.coinquiz, "correct")}</p>
-          </div>
-          <div class="card game-card" data-game="changemaker" role="button" tabindex="0" aria-label="Play Change Maker">
-            <div style="font-size:44px">🧾</div><h3 style="margin:8px 0 2px">Change Maker</h3>
-            <p class="hint">Give the right change for a purchase.</p>
-            <p class="hint"><strong>Best:</strong> ${fmtBest(best.changemaker, "correct")}</p>
-          </div>
-          <div class="card game-card" data-game="goalmatch" role="button" tabindex="0" aria-label="Play Savings Goal Match">
-            <div style="font-size:44px">🐷</div><h3 style="margin:8px 0 2px">Savings Goal Match</h3>
-            <p class="hint">Pick items that add up to the goal exactly.</p>
-            <p class="hint"><strong>Best:</strong> ${fmtBest(best.goalmatch, "goals")}</p>
-          </div>
+          ${card("coinquiz", "🪙", "Coin Quiz", "Questions about saving, spending and budgeting.", "easy", fmtBest(best.coinquiz, "correct"))}
+          ${card("changemaker", "🧾", "Change Maker", "Give the right change for a purchase.", "easy", fmtBest(best.changemaker, "correct"))}
+          ${card("goalmatch", "🐷", "Savings Goal Match", "Pick items that add up to the goal exactly.", "medium", fmtBest(best.goalmatch, "goals"))}
+          ${card("budget", "💰", "Budget Challenge", "Split your pocket money into needs, fun and savings jars.", "medium", fmtBest(best.budget, "levels"))}
+          ${card("runner", "🏃", "Savings Goal Runner", "Collect coins on the path and dodge spending traps!", "medium", fmtBest(best.runner, "coins"))}
         </div>
         <h2 class="section-title">🕹️ More games</h2>
         <div class="grid-videos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-          <div class="card game-card" data-game="memory" role="button" tabindex="0" aria-label="Play Memory Match">
-            <div style="font-size:44px">🧠</div><h3 style="margin:8px 0 2px">Memory Match</h3>
-            <p class="hint">Find all the matching pairs!</p>
-            <p class="hint"><strong>Best:</strong> ${best.memory ? best.memory + " moves" : "not played yet"}</p>
-          </div>
-          <div class="card game-card" data-game="math" role="button" tabindex="0" aria-label="Play Math Quiz">
-            <div style="font-size:44px">🔢</div><h3 style="margin:8px 0 2px">Math Quiz</h3>
-            <p class="hint">Answer as many as you can in 60 seconds.</p>
-            <p class="hint"><strong>Best:</strong> ${best.math ? best.math + " correct" : "not played yet"}</p>
-          </div>
-          <div class="card game-card" data-game="mole" role="button" tabindex="0" aria-label="Play Tap the Mole">
-            <div style="font-size:44px">🐹</div><h3 style="margin:8px 0 2px">Tap the Mole</h3>
-            <p class="hint">Tap the mole before it hides!</p>
-            <p class="hint"><strong>Best:</strong> ${best.mole ? best.mole + " taps" : "not played yet"}</p>
-          </div>
+          ${card("memory", "🧠", "Memory Match", "Find all the matching pairs!", "easy", best.memory ? best.memory + " moves" : "not played yet")}
+          ${card("math", "🔢", "Math Quiz", "Answer as many as you can in 60 seconds.", "easy", fmtBest(best.math, "correct"))}
+          ${card("mole", "🐹", "Tap the Mole", "Tap the mole before it hides!", "easy", fmtBest(best.mole, "taps"))}
         </div>
         <h2 class="section-title">🏆 My recent scores</h2>
         <div id="my-scores"></div>
@@ -121,14 +115,14 @@
     const list = scores().filter(s => s.userId === user.id).slice(0, 6);
     el.querySelector("#my-scores").innerHTML = list.length
       ? list.map(s => `<div class="card" style="margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <strong>${esc({ memory: "🧠 Memory Match", math: "🔢 Math Quiz", mole: "🐹 Tap the Mole", coinquiz: "🪙 Coin Quiz", changemaker: "🧾 Change Maker", goalmatch: "🐷 Savings Goal" }[s.game] || s.game)}</strong>
+          <strong>${esc(GAME_NAMES[s.game] || s.game)}</strong>
           <span>${esc(String(s.value))} <span class="hint">· ${MiniUI.fmtDate(s.at)}</span></span></div>`).join("")
       : MiniDash.emptyState("🎮", "Play a game to see your scores here!");
 
-    el.querySelectorAll(".game-card").forEach(card => {
-      const open = () => MiniRouter.go("#/games/" + card.dataset.game);
-      card.onclick = open;
-      card.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+    el.querySelectorAll(".game-card").forEach(c => {
+      const open = () => MiniRouter.go("#/games/" + c.dataset.game);
+      c.onclick = open;
+      c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
     });
   });
 
@@ -146,6 +140,7 @@
     el.querySelector("#game-back").onclick = () => MiniRouter.go("#/games");
     return el.querySelector("#game-stage");
   }
+  window.__miniStage = stage;
 
   // ---------- MEMORY MATCH ----------
   R("games/memory", { perm: "child" }, (el) => {

@@ -1,4 +1,5 @@
-/* Kids games: shared stage, memory match, math quiz, tap the mole, and the money-maths games. */
+/* Kids games: shared stage, memory match, math quiz, tap the mole, money-maths games,
+   Budget Challenge and Savings Goal Runner. */
 .game-card { text-align: center; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease; }
 .game-card:hover, .game-card:focus-visible { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
 
@@ -88,8 +89,58 @@
   animation: popIn .25s ease both;
 }
 
+/* Budget Challenge: three money jars with +/− controls */
+.bc-jars {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  max-width: 520px; margin: 0 auto;
+}
+@media (max-width: 480px) { .bc-jars { grid-template-columns: 1fr; } }
+.bc-jar {
+  background: #fdfaf5; border: 2px solid var(--border); border-radius: var(--radius-sm);
+  padding: 14px 10px; text-align: center;
+}
+.bc-amount {
+  font-family: var(--font-display); font-size: clamp(24px, 5vw, 34px); font-weight: 800;
+  color: var(--primary); margin: 6px 0;
+}
+.bc-btns { display: flex; gap: 8px; justify-content: center; }
+.bc-btn {
+  width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--secondary);
+  background: var(--secondary-soft); color: var(--text);
+  font: inherit; font-size: 22px; font-weight: 800; cursor: pointer;
+  transition: transform .15s ease, filter .2s ease;
+}
+.bc-btn:hover:not(:disabled) { transform: scale(1.08); }
+.bc-btn:active:not(:disabled) { transform: scale(.94); }
+.bc-btn:disabled { opacity: .4; cursor: not-allowed; }
+.bc-btn:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; }
+
+/* Savings Goal Runner: progress bar and tile path */
+.sr-progress {
+  height: 18px; border-radius: 999px; background: #f1ecfa;
+  border: 1px solid var(--border); overflow: hidden; max-width: 520px; margin: 0 auto 14px;
+}
+.sr-progress-fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--primary));
+  transition: width .35s ease;
+}
+.sr-track {
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center;
+  max-width: 560px; margin: 0 auto; padding: 10px;
+  background: #fdfaf5; border: 2px dashed var(--border); border-radius: var(--radius-sm);
+}
+.sr-tile {
+  width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 22px; border-radius: 12px; background: #fff; border: 2px solid var(--border);
+  flex: 0 0 auto;
+}
+.sr-tile.past { opacity: .35; }
+.sr-tile.current { border-color: var(--primary); background: var(--primary-soft); animation: popIn .25s ease both; }
+
 @media (max-width: 480px) {
   .mm-grid, .tm-grid { max-width: 100%; }
   .mm-card .mm-face { font-size: 24px; }
   .cm-coin { min-width: 56px; min-height: 56px; font-size: 15px; }
+  .sr-tile { width: 38px; height: 38px; font-size: 18px; }
 }

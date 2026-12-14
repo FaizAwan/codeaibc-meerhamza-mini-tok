@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>MiniTok – Kids Short Videos</title>
-  <meta name="description" content="MiniTok is a safe, cute short-video platform for kids with parental controls and human moderation." />
+  <title>MiniTok – Kids Short Videos & Games</title>
+  <meta name="description" content="MiniTok is a safe, cute short-video and games platform for kids with parental controls and human moderation." />
+  <meta property="og:title" content="MiniTok – Kids Short Videos & Games" />
+  <meta property="og:description" content="Safe short videos and free learning games for kids, with real parental controls." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -63,6 +67,9 @@
   <script src="js/pages/games-budget.js"></script>
   <script src="js/pages/games-zone.js"></script>
   <script src="js/pages/games-zone2.js"></script>
+  <!-- FIX: this file was missing, so guests opening #/games rendered an empty page
+       (games.js called window.MiniGamesPublic.hub, which did not exist yet). -->
+  <script src="js/pages/games-public.js"></script>
   <script src="js/pages/parent.js"></script>
   <script src="js/pages/parent-games.js"></script>
   <script src="js/pages/roles.js"></script>

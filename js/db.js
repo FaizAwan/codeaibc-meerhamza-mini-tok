@@ -200,6 +200,10 @@
       if (c.gameLimit === undefined) c.gameLimit = 45;
       if (c.eduOnly === undefined) c.eduOnly = false;
       if (c.gameMaxAge === undefined) c.gameMaxAge = 12;
+      // Child login credentials (username + 4-digit PIN) are set by the parent on the
+      // Child Profiles page; they stay empty until then, so no fake accounts exist.
+      if (c.username === undefined) c.username = "";
+      if (c.pin === undefined) c.pin = "";
     });
 
     // Find the Root Owner: the flagged root, else the known email, else the username "admin", else any super_admin.

@@ -1,4 +1,7 @@
-/* Parent dashboard (#/parent/dashboard) with overview, children, screen time, approvals, comment moderation and settings. */
+/* Parent dashboard (#/parent/dashboard) with overview, children, screen time, approvals, comment moderation and settings.
+   FIX: the Child Profiles page now lets the parent set or reset each child's login
+   (username + 4-digit PIN) — the credentials the Child Login page authenticates against.
+   No existing records are changed or removed. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -74,7 +77,7 @@
     MiniCharts.bar("pd-chart", kids.map(c => c.name), kids.map(c => minutesWatched(c.id)), "Minutes");
   });
 
-  page("parent/children", "Child profiles", "Add and manage your children", (b, user) => {
+  page("parent/children", "Child profiles", "Add and manage your children, including their login", (b, user) => {
     const kids = myChildren(user);
     b.innerHTML = `
       <div class="card" style="margin-bottom:16px">
@@ -91,15 +94,50 @@
         { label: "Daily limit", render: c => c.dailyLimit + " min" },
         { label: "Age limit", render: c => c.ageLimit + "+" },
         { label: "Coins", render: c => `🪙 ${c.coins || 0}` },
-        { label: "Status", render: c => c.active ? MiniUI.statusBadge("approved") : `<span class="badge badge-bad">paused</span>` }
-      ], kids, "No child profiles yet. Add one above.")}`;
+        { label: "Login", render: c => c.username
+          ? `<span class="badge">@${esc(c.username)}</span>`
+          : `<span class="badge badge-warn">no login yet</span>` },
+        { label: "Status", render: c => c.active ? MiniUI.statusBadge("approved") : `<span class="badge badge-bad">paused</span>` },
+        { label: "Actions", render: c => `<button class="btn btn-sm btn-sky" data-login="${esc(c.id)}">🔑 Set login</button>` }
+      ], kids, "No child profiles yet. Add one above.")}
+      <p class="hint" style="margin-top:10px">🔑 Set a username and a 4-digit PIN so your child can use the Child Login page (#/child/login) on their own device.</p>`;
+
     b.querySelector("#add-child").addEventListener("submit", e => {
       e.preventDefault();
       const db = MiniDB.get();
-      db.children.push({ id: MiniDB.uid("c"), parentId: user.id, name: b.querySelector("#cn").value.trim(), age: Number(b.querySelector("#ca").value), avatar: b.querySelector("#cav").value, dailyLimit: 60, ageLimit: 6, active: true, coins: 0 });
+      db.children.push({ id: MiniDB.uid("c"), parentId: user.id, name: b.querySelector("#cn").value.trim(), age: Number(b.querySelector("#ca").value), avatar: b.querySelector("#cav").value, dailyLimit: 60, ageLimit: 6, active: true, coins: 0, username: "", pin: "" });
       MiniDB.save();
       MiniUI.toast("Child profile added 🎉");
       MiniRouter.render();
+    });
+
+    // Set / reset the child's username and PIN (used by the Child Login page).
+    b.querySelectorAll("[data-login]").forEach(x => x.onclick = () => {
+      const kid = MiniDB.get().children.find(c => c.id === x.getAttribute("data-login"));
+      if (!kid) return;
+      MiniUI.modal("Child login for " + kid.name, `
+        <div class="field"><label for="cl-u">Username (letters and numbers, no spaces)</label>
+          <input class="input" id="cl-u" value="${esc(kid.username || "")}" autocapitalize="off" spellcheck="false" placeholder="e.g. lily_star"></div>
+        <div class="field"><label for="cl-p">Secret PIN (4 digits)</label>
+          <input class="input" id="cl-p" inputmode="numeric" maxlength="4" value="${esc(kid.pin || "")}" placeholder="••••"></div>
+        <p class="hint">Your child logs in with this username and PIN on the Child Login page. Keep the PIN secret from other children.</p>`,
+        [{ label: "Cancel", value: false, cls: "btn-ghost" }, { label: "Save login", value: true, cls: "btn-mint" }]).then(save => {
+          if (!save) return;
+          const username = document.getElementById("cl-u").value.trim().toLowerCase().replace(/\s+/g, "_");
+          const pin = document.getElementById("cl-p").value.trim();
+          if (username && !/^[a-z0-9_]{3,20}$/.test(username)) return MiniUI.toast("Username must be 3–20 letters, numbers or underscores.", "error");
+          if (pin && !/^\d{4}$/.test(pin)) return MiniUI.toast("PIN must be exactly 4 digits.", "error");
+          const db = MiniDB.get();
+          if (username && db.children.some(c => c.id !== kid.id && c.username && c.username.toLowerCase() === username)) {
+            return MiniUI.toast("That username is already used by another child profile.", "error");
+          }
+          kid.username = username;
+          kid.pin = pin;
+          MiniDB.audit("child_login_updated", kid.name + (username ? " (@" + username + ")" : " (login removed)"), user.id);
+          MiniDB.save();
+          MiniUI.toast("Child login saved 🔑");
+          MiniRouter.render();
+        });
     });
   });
 

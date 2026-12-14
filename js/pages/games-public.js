@@ -1,20 +1,11 @@
-/* PUBLIC Games Zone for guests: the free hub (#/games without login), the guest game shell
-   (score, sound, difficulty, stars, guest best scores in browser storage) and five new
-   genuinely playable engines: Shape Matching, Animal Matching, Bubble Pop, Coloring Book
-   and Maze Adventure. Logged-in children play these through the normal zone shell. */
+/* PUBLIC Games Zone for guests: the free hub (#/games without login) and five extra
+   playable engines (Shape Matching, Animal Matching, Bubble Pop, Coloring Book, Maze Adventure).
+   FIX: the hub now shows real inline-SVG thumbnails and every "Play Now" button routes to
+   #/games/play/:id, where the shared dispatcher (games-zone.js) runs the Play-Now login
+   flow for guests: remember the game → account selection → child login → straight into the game. */
 (function () {
   const Z = window.MiniGamesZone;
   const esc = MiniUI.esc;
-  const GUEST_KEY = "minitok_guest_scores";
-
-  function guestScores() {
-    try { return JSON.parse(localStorage.getItem(GUEST_KEY)) || {}; } catch (e) { return {}; }
-  }
-  function saveGuestScore(gameId, score, better) {
-    const s = guestScores();
-    if (s[gameId] === undefined || (better === "low" ? score < s[gameId] : score > s[gameId])) s[gameId] = score;
-    try { localStorage.setItem(GUEST_KEY, JSON.stringify(s)); } catch (e) { /* storage blocked */ }
-  }
 
   const PUB = window.MiniGamesPublic = {};
 
@@ -32,24 +23,18 @@
     );
     const featured = games.filter(g => g.playable).slice(0, 5);
     const popular = games.slice().sort((a, b) => playsOf(b.id) - playsOf(a.id)).slice(0, 4);
-    const best = guestScores();
 
     function card(g) {
-      const playable = !!g.playable;
-      const stars = best[g.id] !== undefined ? "🏆" : "";
-      return `<div class="card gz-card ${playable ? "" : "locked"}">
-        <div class="gz-thumb">${g.thumbImg ? `<img src="${esc(g.thumbImg)}" alt="${esc(g.name)} thumbnail" loading="lazy" onerror="this.remove()">` : esc(g.icon || "🎮")}</div>
+      return `<div class="card gz-card ${g.playable ? "" : "locked"}">
+        <div class="gz-thumb">${Z.gameThumb(g)}</div>
         <h3 style="margin:0;font-size:17px">${esc(g.name)}</h3>
         <div class="gz-badges">
           <span class="badge">${esc(MiniDB.gameCat(g.cat).icon)} ${esc(MiniDB.gameCat(g.cat).name)}</span>
           <span class="badge badge-info">${g.age}+</span>
-          ${g.playable ? `<span class="badge badge-warn">🆓 Free demo</span>` : ""}
-          ${stars ? `<span class="gz-stars" aria-label="You have a high score here">${stars}</span>` : ""}
+          ${g.playable ? `<span class="badge badge-warn">▶ Playable</span>` : `<span class="badge">Coming soon</span>`}
         </div>
         <p class="hint" style="margin:0">${esc(g.desc || "")}</p>
-        ${playable
-          ? `<a class="btn btn-sky gz-play" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}">▶ Play free</a>`
-          : `<a class="btn btn-ghost gz-play" href="#/login" data-go="#/login">🔒 Sign up to play</a>`}
+        <a class="btn btn-sky gz-play" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}">▶ Play Now</a>
       </div>`;
     }
 
@@ -65,17 +50,17 @@
           <a href="#/" data-nav>Home</a><a href="#/explore" data-nav>Explore</a>
           <a href="#/games" data-nav class="active">Games</a><a href="#/categories" data-nav>Categories</a><a href="#/about" data-nav>About</a>
         </div>
-        <a class="btn btn-sky btn-sm" href="#/login" data-go="#/login">Login</a>
+        <a class="btn btn-sky btn-sm" href="#/login/select" data-go="#/login/select">Login</a>
         <a class="btn btn-mint btn-sm" href="#/login" data-go="#/login">Sign Up</a>
       </div></nav>
       <main class="container-kid">
         <section class="glass" style="padding:24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
           <div class="mascot-big" style="font-size:64px">🎮</div>
           <div style="flex:1;min-width:220px">
-            <h1 style="margin:0 0 4px">Games Zone — play free, no account needed! 🌈</h1>
-            <p class="hint" style="margin:0">10 free demo games for every visitor. Sign up to save progress, earn stars and unlock the full zone.</p>
+            <h1 style="margin:0 0 4px">Games Zone — learn and play! 🌈</h1>
+            <p class="hint" style="margin:0">12+ safe games for little learners: letters, numbers, puzzles, drawing and more. Log in with a child account to start playing.</p>
           </div>
-          <a class="btn btn-mint" href="#/login" data-go="#/login">✨ Sign up free</a>
+          <a class="btn btn-sky" href="#/login/select" data-go="#/login/select">🧒 Child Login</a>
         </section>
         <div class="toolbar">
           <input class="input" id="gz-q" placeholder="Search games…" value="${esc(window.__gzQ || "")}" aria-label="Search games">
@@ -84,132 +69,20 @@
           <button class="cat-chip ${filter === "all" ? "active" : ""}" data-cat="all">🎮 All</button>
           ${cats.map(c => `<button class="cat-chip ${filter === c.id ? "active" : ""}" data-cat="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</button>`).join("")}
         </div>
-        ${section("⭐ Featured free games", featured, "🎮", "No games available right now.")}
+        ${section("⭐ Featured games", featured, "🎮", "No games available right now.")}
         ${section("🔥 Popular games", popular, "🔥", "Be the first to play!")}
         <h2 class="section-title">🎮 ${filter === "all" ? "All games" : esc(MiniDB.gameCat(filter).name)} ${q ? "(search results)" : ""} (${shown.length})</h2>
         ${shown.length ? `<div class="gz-grid">${shown.map(card).join("")}</div>` : MiniDash.emptyState("🔍", "No games match your search. Try another word!")}
         <div class="card" style="margin-top:24px;text-align:center">
-          <h3 style="margin-top:0">Want to save scores and stars? 🏆</h3>
-          <p class="hint">Guest progress is kept in this browser only. Create a free account to keep it forever.</p>
-          <a class="btn btn-sky" href="#/login" data-go="#/login">Sign up / Log in</a>
+          <h3 style="margin-top:0">Ready to play? 🌟</h3>
+          <p class="hint">Log in with your child username and secret PIN, or ask a parent to set one up in the Parent Dashboard.</p>
+          <a class="btn btn-sky" href="#/login/select" data-go="#/login/select">Choose your account</a>
         </div>
       </main>
       <footer class="container-kid" style="margin-top:30px;text-align:center"><div class="hint">© MiniTok · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></div></footer>`;
 
     el.querySelector("#gz-q").addEventListener("input", e => { window.__gzQ = e.target.value; MiniRouter.render(); });
     el.querySelectorAll("[data-cat]").forEach(c => c.onclick = () => { window.__gzCat = c.dataset.cat; MiniRouter.render(); });
-  };
-
-  // ---------- GUEST GAME SHELL ----------
-  PUB.openGuest = function (el, game) {
-    const back = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
-      <button class="btn btn-ghost btn-sm" id="gz-back">← Back to games</button>
-      <h1 style="margin:0;font-size:clamp(20px,3vw,28px)">${esc(game.icon || "🎮")} ${esc(game.name)} <span class="badge badge-warn">Free demo</span></h1></div>`;
-
-    const blocked = (icon, text, showLogin) => {
-      el.innerHTML = `<nav class="topnav"><div class="topnav-inner"><a class="brand" href="#/"><span>🐰</span> MiniTok</a>
-        <div class="nav-links"><a href="#/games" data-nav>Games</a></div>
-        <a class="btn btn-sky btn-sm" href="#/login" data-go="#/login">Login</a></div></nav>
-        <main class="container-kid">${back}<div class="card">${MiniDash.emptyState(icon, text)}</div>
-        ${showLogin ? `<div style="text-align:center;margin-top:14px"><a class="btn btn-mint" href="#/login" data-go="#/login">✨ Sign up free</a></div>` : ""}</main>`;
-      el.querySelector("#gz-back").onclick = () => MiniRouter.go("#/games");
-    };
-
-    if (game.status !== "published" || game.enabled === false) return blocked("🛠️", "This game is paused by the platform owner right now.", false);
-    if (!game.playable) return blocked("🔒", "This game is part of the full zone. Sign up free to play it with a child account!", true);
-
-    const best = guestScores()[game.id];
-    el.innerHTML = `<nav class="topnav"><div class="topnav-inner"><a class="brand" href="#/"><span>🐰</span> MiniTok</a>
-        <div class="nav-links"><a href="#/games" data-nav>Games</a></div>
-        <a class="btn btn-mint btn-sm" href="#/login" data-go="#/login">Sign up free</a></div></nav>
-      <main class="container-kid">${back}
-      <div class="gz-hud" role="toolbar" aria-label="Game controls">
-        <span>Score: <strong id="gz-score">0</strong></span>
-        ${best !== undefined ? `<span class="badge badge-warn">🏆 Best: ${best}</span>` : ""}
-        <span class="spacer"></span>
-        <button class="gz-hud-btn" id="gz-restart" aria-label="Restart game">🔄</button>
-        <button class="gz-hud-btn ${Z.soundOn() ? "on" : ""}" id="gz-sound" aria-label="Toggle sound" aria-pressed="${Z.soundOn()}">${Z.soundOn() ? "🔊" : "🔇"}</button>
-        <button class="gz-hud-btn" id="gz-help" aria-label="How to play">❓</button>
-      </div>
-      <div class="gz-stage-wrap"><div class="card gz-stage" id="gz-stage" aria-live="polite"></div></div>
-      <p class="hint" style="text-align:center;margin-top:12px">👋 Playing as a guest — progress is saved in this browser only. <a href="#/login" data-go="#/login">Sign up</a> to keep it forever.</p>
-      </main>`;
-
-    el.querySelector("#gz-back").onclick = () => MiniRouter.go("#/games");
-    el.querySelector("#gz-restart").onclick = async () => {
-      const ok = await MiniUI.confirmDialog("Restart " + game.name + " from the beginning?");
-      if (ok) MiniRouter.render();
-    };
-    el.querySelector("#gz-sound").onclick = () => {
-      const on = Z.toggleSound();
-      const b = el.querySelector("#gz-sound");
-      b.classList.toggle("on", on);
-      b.textContent = on ? "🔊" : "🔇";
-      b.setAttribute("aria-pressed", String(on));
-    };
-    el.querySelector("#gz-help").onclick = () => MiniUI.modal("How to play " + game.name,
-      `<p>${esc(game.desc || "")}</p><p class="hint">${esc(game.help || "Have fun and do your best!")}</p>`,
-      [{ label: "Let's play! ▶", value: true, cls: "btn-sky" }]);
-
-    const stageEl = el.querySelector("#gz-stage");
-    const scoreEl = el.querySelector("#gz-score");
-    const cleanups = [];
-    let ended = false;
-
-    const api = {
-      stage: stageEl, diff: "easy", guest: true,
-      isPaused: () => false,
-      setScore(n) { scoreEl.textContent = String(n); },
-      addCleanup(fn) { cleanups.push(fn); },
-      onEnd(fn) {},
-      sfx: Z.sfx,
-      end(win, stars, score, msg) {
-        if (ended) return;
-        ended = true;
-        cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } });
-        saveGuestScore(game.id, score || 0, game.id === "memory" || game.id === "jigsaw" ? "low" : "high");
-        if (win) Z.sfx("win"); else Z.sfx("lose");
-        const earned = win ? Math.max(1, Math.min(3, stars || 1)) : 0;
-        stageEl.innerHTML = `<div class="gz-overlay" style="position:static">
-          <div class="big">${win ? "🏆" : "🌱"}</div>
-          <h2>${win ? "Great job!" : "Good try!"}</h2>
-          <p class="gz-stars" style="font-size:34px" aria-label="${earned} of 3 stars">${"⭐".repeat(earned) || "☆☆☆"}</p>
-          <p>${esc(msg || "")}</p>
-          <p class="hint">Score: <strong>${score || 0}</strong> (saved in this browser)</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-            <button class="btn btn-mint" id="gz-again">🔄 Play again</button>
-            <a class="btn btn-sky" href="#/login" data-go="#/login">✨ Sign up to save progress</a>
-            <button class="btn btn-ghost" id="gz-exit">← Back to games</button>
-          </div></div>`;
-        stageEl.querySelector("#gz-again").onclick = () => MiniRouter.render();
-        stageEl.querySelector("#gz-exit").onclick = () => MiniRouter.go("#/games");
-      }
-    };
-
-    // Stop any running timers/loops when the guest leaves the page.
-    window.addEventListener("hashchange", () => {
-      cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } });
-    }, { once: true });
-
-    // Start overlay with difficulty selection.
-    stageEl.innerHTML = `<div class="gz-overlay" style="position:static">
-      <div class="big">${esc(game.icon || "🎮")}</div>
-      <h2 style="margin:0">${esc(game.name)}</h2>
-      <p class="hint" style="max-width:420px">${esc(game.desc || "")}</p>
-      <div class="gz-diffs" role="group" aria-label="Choose difficulty">
-        <button class="btn btn-sky" data-diff="easy">🟢 Easy</button>
-        <button class="btn btn-yellow" data-diff="medium">🟡 Medium</button>
-        <button class="btn btn-danger" data-diff="hard">🔴 Hard</button>
-      </div>
-      ${best !== undefined ? `<p class="hint">Your best: <strong>${best}</strong></p>` : ""}
-    </div>`;
-    stageEl.querySelectorAll("[data-diff]").forEach(b => b.onclick = () => {
-      api.diff = b.dataset.diff;
-      stageEl.innerHTML = "";
-      const build = Z.reg[game.id];
-      if (build) build(stageEl, api);
-      else stageEl.innerHTML = MiniDash.emptyState("🛠️", "This demo is being built. Check back soon!");
-    });
   };
 
   // ================= SHAPE MATCHING =================

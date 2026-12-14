@@ -1,5 +1,6 @@
 /* Kids games: shared stage, memory match, math quiz, tap the mole, money-maths games,
-   Budget Challenge, Savings Goal Runner and the new Games Zone (hub + game shell). */
+   Budget Challenge, Savings Goal Runner, the Games Zone (hub + game shell), the
+   account-selection cards and the Child Login page. */
 .game-card { text-align: center; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease; }
 .game-card:hover, .game-card:focus-visible { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
 
@@ -147,6 +148,7 @@
   background: linear-gradient(160deg, var(--secondary-soft), var(--primary-soft));
   display: flex; align-items: center; justify-content: center; font-size: 52px;
 }
+.gz-thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gz-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .gz-heart {
   position: absolute; top: 8px; right: 8px; z-index: 2;
@@ -251,10 +253,78 @@
   display: block; margin: 4px auto 0; border: none; background: transparent; cursor: pointer; font-size: 15px;
 }
 
+/* Coloring book picture */
+.cb-picture {
+  display: block; width: 100%; max-width: 640px; margin: 0 auto;
+  border-radius: var(--radius-sm); background: #fff; box-shadow: var(--shadow);
+}
+
+/* Bubble Pop arena */
+.bp-arena {
+  position: relative; height: 340px; max-width: 560px; margin: 0 auto;
+  border-radius: var(--radius); overflow: hidden;
+  background: linear-gradient(180deg, #e4f4fd, #c8f4ee);
+  border: 2px solid var(--border);
+}
+.bp-bubble {
+  position: absolute; bottom: -70px; width: 64px; height: 64px; border-radius: 50%;
+  border: none; background: rgba(255,255,255,.55); font-size: 34px; cursor: pointer;
+  box-shadow: inset 0 0 12px rgba(255,255,255,.8), 0 4px 10px rgba(43,35,80,.12);
+  animation: bpRise var(--bd, 5s) linear forwards; padding: 0;
+}
+.bp-bubble:focus-visible { outline: 3px solid var(--secondary); }
+@keyframes bpRise { to { transform: translateY(-440px); } }
+
+/* Maze Adventure */
+.mz-board {
+  display: grid; gap: 2px; max-width: 440px; margin: 0 auto;
+  background: #efe7f5; padding: 6px; border-radius: var(--radius-sm);
+}
+.mz-cell {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  font-size: clamp(12px, 3vw, 20px); border-radius: 4px; background: #fff;
+}
+.mz-cell.wall { background: #7b61d9; }
+.mz-cell.me { background: var(--secondary-soft); }
+.mz-pad { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* ===== Account selection cards (Child / Parent / Creator) ===== */
+.acct-grid {
+  display: grid; gap: 16px; grid-template-columns: 1fr;
+  max-width: 900px; margin: 0 auto;
+}
+@media (min-width: 720px) { .acct-grid { grid-template-columns: repeat(3, 1fr); } }
+.acct-card {
+  background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 26px 20px; text-align: center;
+  display: flex; flex-direction: column; gap: 10px; align-items: center;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.acct-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.acct-icon { font-size: 52px; line-height: 1; }
+.acct-child { border-top: 6px solid var(--secondary); }
+.acct-parent { border-top: 6px solid var(--accent); }
+.acct-creator { border-top: 6px solid var(--primary); }
+.acct-card h2 { margin: 0; font-size: 20px; }
+.acct-card .btn { width: 100%; margin-top: auto; }
+
+/* ===== Child Login page ===== */
+.child-login { position: relative; }
+.cl-mascot { width: clamp(88px, 22vw, 120px); height: auto; display: block; margin: 0 auto; animation: float 4s ease-in-out infinite; }
+.pw-field { position: relative; }
+.pw-field .input { padding-right: 52px; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; border-radius: 12px; border: none; background: transparent;
+  cursor: pointer; font-size: 20px; line-height: 1;
+}
+.pw-toggle:focus-visible { outline: 3px solid var(--secondary); }
+
 @media (max-width: 480px) {
   .mm-grid, .tm-grid { max-width: 100%; }
   .mm-card .mm-face { font-size: 24px; }
   .cm-coin { min-width: 56px; min-height: 56px; font-size: 15px; }
   .sr-tile { width: 38px; height: 38px; font-size: 18px; }
   .gz-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .bp-arena { height: 280px; }
 }

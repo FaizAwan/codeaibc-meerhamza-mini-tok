@@ -1,6 +1,7 @@
 /* Child dashboard (#/child/dashboard), the TikTok-style vertical swipe feed (#/feed) and the other child pages.
-   The dashboard uses the shared sidebar layout (MiniDash.layout) so the Games entry is always visible;
-   the feed and list pages keep the mobile bottom navigation. */
+   FIX: myChild() now resolves the logged-in child's OWN profile when the session came from
+   the Child Login (session user id === child profile id), instead of always falling back to
+   the first child of the parent. Everything else is unchanged. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -17,6 +18,11 @@
 
   function myChild(user) {
     const db = MiniDB.get();
+    // Child Login sessions carry the child profile id directly.
+    if (user.childLogin) {
+      const own = db.children.find(c => c.id === user.id);
+      if (own) return own;
+    }
     return db.children.find(c => c.parentId === user.id) || db.children[0] || { name: user.name, avatar: "🦊", ageLimit: 12 };
   }
 

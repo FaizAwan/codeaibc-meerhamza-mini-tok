@@ -1,5 +1,6 @@
 /* Public website pages: Home, About, Explore, Categories, Safety, Parent Guide, Contact, Terms and Privacy.
-   The Games link is part of the main public navigation so every visitor can reach the free Games Zone. */
+   The Games link is part of the main public navigation so every visitor can reach the Games Zone.
+   The homepage is games-first: the free games gallery leads, videos follow. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -11,7 +12,7 @@
     if (user && MiniAuth.isSuperAdmin(user)) links.push(["#/master/dashboard", "Super Admin"]);
     const cta = user
       ? `<a class="btn btn-mint btn-sm" href="${MiniAuth.homeFor(user.role)}">My Dashboard</a>`
-      : `<a class="btn btn-sky btn-sm" href="#/login">Log in</a> <a class="btn btn-mint btn-sm" href="#/login">Sign Up</a>`;
+      : `<a class="btn btn-sky btn-sm" href="#/login/select">Log in</a> <a class="btn btn-mint btn-sm" href="#/login">Sign Up</a>`;
     return `<nav class="topnav"><div class="topnav-inner">
       <a class="brand" href="#/"><span>🐰</span> MiniTok</a>
       <div class="nav-links">${links.map(([h, t]) => `<a href="${h}" data-nav class="${active === h ? "active" : ""}">${t}</a>`).join("")}</div>
@@ -40,30 +41,31 @@
 
   R("", {}, (el) => {
     const featured = publishedVideos().slice(0, 4);
-    // Free demo games shown on the public homepage (playable without an account).
-    const demoGames = (MiniDB.get().games || MiniDB.GAMES).filter(g => g.status === "published" && g.enabled !== false && g.playable).slice(0, 3);
+    // Games lead the homepage: every published game with its real SVG thumbnail.
+    const games = (MiniDB.get().games || MiniDB.GAMES).filter(g => g.status === "published" && g.enabled !== false).slice(0, 8);
     el.innerHTML = shell("#/", `
       <section class="hero">
         <div class="mascot-big">🐰</div>
         <h1>Welcome to <span style="color:#7b61d9">MiniTok</span> ✨</h1>
         <p>A safe, cute home for short videos and games made for little minds. Parents stay in control, and every video is reviewed by a real human before kids see it.</p>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-          <a class="btn btn-sky" href="#/explore">▶ Start watching</a>
-          <a class="btn btn-yellow" href="#/games">🎮 Play free games</a>
+          <a class="btn btn-yellow" href="#/games">🎮 Play games</a>
+          <a class="btn btn-sky" href="#/explore">▶ Watch videos</a>
           <a class="btn btn-ghost" href="#/login">Parent sign up</a>
         </div>
       </section>
-      <h2 class="section-title">🎮 Free games — no login needed</h2>
+      <h2 class="section-title">🎮 Games Gallery</h2>
+      <p class="hint" style="margin-bottom:12px">Letters, numbers, puzzles, drawing and more — log in with a child account to play.</p>
       <div class="gz-grid" style="margin-bottom:8px">
-        ${demoGames.map(g => `<a class="card gz-card" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}" style="text-decoration:none;color:inherit">
-          <div class="gz-thumb">${esc(g.icon || "🎮")}</div>
+        ${games.map(g => `<a class="card gz-card ${g.playable ? "" : "locked"}" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}" style="text-decoration:none;color:inherit">
+          <div class="gz-thumb">${window.MiniGamesZone.gameThumb(g)}</div>
           <h3 style="margin:0;font-size:17px">${esc(g.name)}</h3>
-          <span class="badge badge-warn">🆓 Free demo</span>
-          <span class="btn btn-sky gz-play">▶ Play free</span>
+          <span class="badge badge-info">${g.age}+</span>
+          <span class="btn btn-sky gz-play">▶ Play Now</span>
         </a>`).join("")}
       </div>
       <p style="text-align:center;margin-bottom:20px"><a href="#/games" data-go="#/games">See all games →</a></p>
-      <h2 class="section-title">⭐ Popular right now</h2>
+      <h2 class="section-title">⭐ Popular videos right now</h2>
       ${renderCard(featured)}
       <div class="two-col" style="margin-top:28px">
         <div class="card"><h3>🛡️ Safe by design</h3><p class="hint">No public chat, no strangers, no targeted ads.</p></div>
@@ -126,8 +128,8 @@
         <ol style="line-height:1.9">
           <li>Create a parent account and set a 4-digit PIN.</li>
           <li>Add a child profile with their age and avatar.</li>
-          <li>Set a daily screen-time limit and an age limit.</li>
-          <li>Review viewing history and reports in the Parent Dashboard.</li>
+          <li>Set a child login (username + secret PIN) in Child Profiles.</li>
+          <li>Set daily screen-time and game limits, then review history and reports.</li>
           <li>Approve or block any content your child sees.</li>
         </ol>
       </div>`);

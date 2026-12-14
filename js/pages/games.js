@@ -1,9 +1,9 @@
 /* Games Zone hub: catalog cards, categories, favourites, sections — plus the three legacy
    mini-games (Memory Match, Math Quiz, Tap the Mole) that keep their existing routes.
-   The hub is PUBLIC: guests see the free Games Zone (search, categories, featured, popular)
-   rendered by games-public.js; logged-in users see the personalised child view with the
-   shared sidebar layout. The five Phase-1 zone games and the guest demo engines live in
-   games-zone.js / games-zone2.js / games-public.js via #/games/play/:id. */
+   The hub is PUBLIC: guests see the free Games Zone rendered by games-public.js; logged-in
+   users see the personalised child view. FIX: every card now shows a real inline-SVG
+   thumbnail (MiniGamesZone.gameThumb) instead of a bare emoji, and every Play Now button
+   routes to #/games/play/:id, where guests are sent through the Play-Now login flow. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -62,7 +62,7 @@
     const m = document.querySelector('meta[name="description"]');
     if (m) m.setAttribute("content", "Play safe, fun and educational kids games on MiniTok: ABC, puzzles, drawing, maths and more. Free demos, no login needed.");
 
-    // Guests get the free public Games Zone (no login required).
+    // Guests get the free public Games Zone (no login required to browse).
     if (!MiniAuth.currentUser()) {
       if (window.MiniGamesPublic) window.MiniGamesPublic.hub(el);
       return;
@@ -112,7 +112,7 @@
       return `<div class="card gz-card ${playable ? "" : "locked"}" data-game="${esc(g.id)}">
         <button class="gz-flag" data-flag="${esc(g.id)}" aria-label="Report ${esc(g.name)}">🚩</button>
         <button class="gz-heart ${fav ? "on" : ""}" data-fav="${esc(g.id)}" aria-label="${fav ? "Remove " + esc(g.name) + " from favourites" : "Add " + esc(g.name) + " to favourites"}" aria-pressed="${fav}">${fav ? "❤️" : "🤍"}</button>
-        <div class="gz-thumb">${g.thumbImg ? `<img src="${esc(g.thumbImg)}" alt="${esc(g.name)} thumbnail" loading="lazy" onerror="this.remove()">` : esc(g.icon || "🎮")}</div>
+        <div class="gz-thumb">${window.MiniGamesZone.gameThumb(g)}</div>
         <h3 style="margin:0;font-size:17px">${esc(g.name)}</h3>
         <div class="gz-badges">
           <span class="badge">${esc(MiniDB.gameCat(g.cat).icon)} ${esc(MiniDB.gameCat(g.cat).name)}</span>
@@ -121,9 +121,7 @@
           ${stars ? `<span class="gz-stars" aria-label="${stars} of 3 stars">${"⭐".repeat(stars)}</span>` : ""}
         </div>
         <p class="hint" style="margin:0">${esc(g.desc || "")}</p>
-        ${playable
-          ? `<a class="btn btn-sky gz-play" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}">▶ Play now</a>`
-          : `<button class="btn btn-ghost gz-play" disabled>Coming soon</button>`}
+        <a class="btn btn-sky gz-play" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}">▶ Play now</a>
       </div>`;
     }
 

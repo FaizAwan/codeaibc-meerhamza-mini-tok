@@ -1,5 +1,6 @@
 /* Super Admin console part 2: video management, platform content and the audit log viewer.
-   Shares helpers with master.js via window.MiniMaster. */
+   Shares helpers with master.js via window.MiniMaster (including the shared tab navigation).
+   Game management lives in master-games.js. */
 (function () {
   const esc = MiniUI.esc;
   const M = window.MiniMaster;
@@ -10,11 +11,7 @@
     const f = window.__mVidStatus || "all";
     const list = db.videos.filter(v => f === "all" || v.status === f);
     b.innerHTML = `
-      <nav class="adm-tabs" aria-label="Super Admin sections">
-        ${[["#/master/dashboard", "📊 Overview"], ["#/master/users", "👥 Users"], ["#/master/directory", "📇 Directory"],
-           ["#/master/roles", "🔐 Roles"], ["#/master/videos", "🎞️ Videos"], ["#/master/content", "💬 Content"], ["#/master/audit", "🧾 Audit log"]]
-          .map(([h, t]) => `<a class="adm-tab ${h === "#/master/videos" ? "active" : ""}" href="${h}" data-go="${h}">${t}</a>`).join("")}
-      </nav>
+      ${M.tabsHtml("#/master/videos")}
       <div class="toolbar">
         <select class="input" id="vf" style="max-width:200px" aria-label="Filter by status">
           ${["all", "published", "pending", "draft", "rejected"].map(s => `<option value="${s}" ${f === s ? "selected" : ""}>${s === "all" ? "All statuses" : s}</option>`).join("")}
@@ -99,11 +96,7 @@
     const db = MiniDB.get();
     const nameOf = id => (db.users.find(u => u.id === id) || {}).name || "Unknown user";
     b.innerHTML = `
-      <nav class="adm-tabs" aria-label="Super Admin sections">
-        ${[["#/master/dashboard", "📊 Overview"], ["#/master/users", "👥 Users"], ["#/master/directory", "📇 Directory"],
-           ["#/master/roles", "🔐 Roles"], ["#/master/videos", "🎞️ Videos"], ["#/master/content", "💬 Content"], ["#/master/audit", "🧾 Audit log"]]
-          .map(([h, t]) => `<a class="adm-tab ${h === "#/master/content" ? "active" : ""}" href="${h}" data-go="${h}">${t}</a>`).join("")}
-      </nav>
+      ${M.tabsHtml("#/master/content")}
       <h2 class="section-title">💬 Comments (${db.comments.length})</h2>
       ${MiniDash.table([
         { label: "Author", render: c => esc(nameOf(c.userId)) },
@@ -163,11 +156,7 @@
     const pg = MiniUI.paginate(list, (window.__pages || {}).maudit || 1, 20);
     window.__pages = window.__pages || {}; window.__pages.maudit = pg.page;
     b.innerHTML = `
-      <nav class="adm-tabs" aria-label="Super Admin sections">
-        ${[["#/master/dashboard", "📊 Overview"], ["#/master/users", "👥 Users"], ["#/master/directory", "📇 Directory"],
-           ["#/master/roles", "🔐 Roles"], ["#/master/videos", "🎞️ Videos"], ["#/master/content", "💬 Content"], ["#/master/audit", "🧾 Audit log"]]
-          .map(([h, t]) => `<a class="adm-tab ${h === "#/master/audit" ? "active" : ""}" href="${h}" data-go="${h}">${t}</a>`).join("")}
-      </nav>
+      ${M.tabsHtml("#/master/audit")}
       <div class="toolbar">
         <input class="input" id="aq" placeholder="Search action, detail or actor…" value="${esc(window.__mAuditQ || "")}" aria-label="Search audit log">
         <select class="input" id="aa" style="max-width:220px" aria-label="Filter by action">

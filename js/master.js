@@ -1,7 +1,8 @@
 /* Root Super Admin console: dashboard, user management, directory, roles.
    Only the "master" permission (root_super_admin / super_admin) can open these pages.
    The Root Super Admin account is protected: nobody else can change, deactivate or demote it.
-   Video, content and audit sections live in master-content.js and share these helpers. */
+   Video, content, games and audit sections live in master-content.js / master-games.js
+   and share these helpers, including the shared tab navigation. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -11,6 +12,17 @@
   function activeLink(route) {
     const parts = route.split("/");
     return "#/" + parts.slice(0, 2).join("/");
+  }
+
+  // Shared tab navigation for every Super Admin section (games tab included).
+  const TABS = [
+    ["#/master/dashboard", "📊 Overview"], ["#/master/users", "👥 Users"], ["#/master/directory", "📇 Directory"],
+    ["#/master/roles", "🔐 Roles"], ["#/master/videos", "🎞️ Videos"], ["#/master/games", "🎮 Games"],
+    ["#/master/content", "💬 Content"], ["#/master/audit", "🧾 Audit log"]
+  ];
+  function tabsHtml(active) {
+    return `<nav class="adm-tabs" aria-label="Super Admin sections">${TABS.map(([h, t]) =>
+      `<a class="adm-tab ${h === active ? "active" : ""}" href="${h}" data-go="${h}">${t}</a>`).join("")}</nav>`;
   }
 
   // Page wrapper with admin metadata: unique title, description and noindex for authenticated admin routes.
@@ -28,7 +40,7 @@
     });
   }
 
-  // ---------- Shared helpers (also used by master-content.js via window.MiniMaster) ----------
+  // ---------- Shared helpers (also used by master-content.js / master-games.js) ----------
   function countBy(role) { return MiniDB.get().users.filter(u => u.role === role).length; }
 
   function logChange(action, detail) {
@@ -118,7 +130,7 @@
     MiniRouter.render();
   }
 
-  const MASTER_HELPERS = { page, isRoot, canManage, canGrantSuperAdmin, logChange, setStatus, forceLogout, randomPassword, userStatus, roleBadge, avatarHtml, countBy, STATUS_META, activeLink };
+  const MASTER_HELPERS = { page, isRoot, canManage, canGrantSuperAdmin, logChange, setStatus, forceLogout, randomPassword, userStatus, roleBadge, avatarHtml, countBy, STATUS_META, activeLink, tabsHtml, TABS };
   window.MiniMaster = MASTER_HELPERS;
 
   // ---------- MASTER DASHBOARD ----------
@@ -148,11 +160,7 @@
     const growth = days.map(d => db.users.filter(u => new Date(u.created || Date.now()).toDateString() === d.key).length);
     const logins = days.map(d => db.audit.filter(a => a.action === "login" && new Date(a.at).toDateString() === d.key).length);
     b.innerHTML = `
-      <nav class="adm-tabs" aria-label="Super Admin sections">
-        ${[["#/master/dashboard", "📊 Overview"], ["#/master/users", "👥 Users"], ["#/master/directory", "📇 Directory"],
-           ["#/master/roles", "🔐 Roles"], ["#/master/videos", "🎞️ Videos"], ["#/master/content", "💬 Content"], ["#/master/audit", "🧾 Audit log"]]
-          .map(([h, t]) => `<a class="adm-tab ${h === "#/master/dashboard" ? "active" : ""}" href="${h}" data-go="${h}">${t}</a>`).join("")}
-      </nav>
+      ${tabsHtml("#/master/dashboard")}
       <div class="stats-grid" style="margin-bottom:18px">
         ${stats.map(([l, v, i, c]) => MiniDash.statCard(l, v, i, c)).join("")}
       </div>
@@ -211,6 +219,7 @@
     ];
 
     b.innerHTML = `
+      ${tabsHtml("#/master/users")}
       <div class="toolbar">
         <input class="input" id="mq" placeholder="Search name, username, email or ID…" value="${esc(window.__mUserQ || "")}" aria-label="Search users">
         <select class="input" id="mrole" style="max-width:180px" aria-label="Filter by role">
@@ -257,6 +266,7 @@
   // ---------- USERS: ADD ----------
   page("master/users/new", "Add user", "Create any account type", (b) => {
     b.innerHTML = `
+      ${tabsHtml("#/master/users")}
       <form class="card" id="nu" style="max-width:560px">
         <div class="field"><label for="nn">Full name</label><input class="input" id="nn" required></div>
         <div class="field"><label for="nun">Username (optional)</label><input class="input" id="nun" placeholder="e.g. sam_parent"></div>
@@ -308,6 +318,7 @@
     const kids = u.role === "parent" ? db.children.filter(c => c.parentId === u.id) : [];
     const vids = db.videos.filter(v => v.creatorId === u.id);
     b.innerHTML = `
+      ${tabsHtml("#/master/users")}
       <div class="two-col">
         <div class="card">
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${avatarHtml(u)}
@@ -380,6 +391,7 @@
     if (!canManage(u)) { b.innerHTML = MiniDash.emptyState("🔒", "Only the Root Owner can edit this account."); return; }
     const lockRole = isRoot(u) || u.id === me.id;
     b.innerHTML = `
+      ${tabsHtml("#/master/users")}
       <form class="card" id="eu" style="max-width:560px">
         <div class="field"><label for="en">Full name</label><input class="input" id="en" value="${esc(u.name)}" required></div>
         <div class="field"><label for="eun">Username</label><input class="input" id="eun" value="${esc(u.username || "")}" ${isRoot(u) ? "disabled" : ""}></div>
@@ -442,6 +454,7 @@
       (verF === "all" || (verF === "verified" ? !!u.verified : !u.verified))
     );
     b.innerHTML = `
+      ${tabsHtml("#/master/directory")}
       <div class="toolbar">
         <select class="input" id="dst" style="max-width:190px" aria-label="Filter by status">
           <option value="all">All statuses</option>
@@ -499,7 +512,8 @@
   page("master/roles", "Roles & permissions", "Customise what each role can access (Root Super Admin is fixed)", (b) => {
     const db = MiniDB.get();
     const editable = ["parent", "child", "creator", "moderator", "admin", "super_admin"];
-    b.innerHTML = editable.map(role => `
+    b.innerHTML = `
+      ${tabsHtml("#/master/roles")}` + editable.map(role => `
       <div class="card" style="margin-bottom:14px">
         <h3 style="margin-top:0">${esc(MiniAuth.ROLE_LABEL[role])} <span class="hint">(${db.users.filter(u => u.role === role).length} users)</span></h3>
         <div class="perm-grid" role="group" aria-label="Permissions for ${esc(MiniAuth.ROLE_LABEL[role])}">

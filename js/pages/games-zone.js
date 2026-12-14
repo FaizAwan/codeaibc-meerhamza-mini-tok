@@ -1,6 +1,7 @@
 /* Games Zone engine part 1: shared game shell (pause, restart, sound, instructions, stars,
    difficulty, per-child progress and play-time) plus the ABC Alphabet Game and Math Challenge.
-   Part 2 (Memory Matching, Jigsaw, Drawing Pad) lives in games-zone2.js. */
+   Part 2 (Memory Matching, Jigsaw, Drawing Pad) lives in games-zone2.js.
+   The play route is PUBLIC: guests play the free demos through the guest shell in games-public.js. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -67,7 +68,7 @@
     MiniDB.save();
   }
 
-  // ---------- Shared game shell ----------
+  // ---------- Shared game shell (signed-in children) ----------
   // Returns an api object for the game builder, or null when access is blocked (a friendly screen is shown).
   function openGame(el, game) {
     const user = MiniAuth.currentUser();
@@ -238,17 +239,24 @@
   }
   Z.openGame = openGame;
 
-  // ---------- Route dispatcher ----------
-  R("games/play/:id", { perm: "child" }, (el, params) => {
+  // ---------- Route dispatcher (public: guests play free demos) ----------
+  R("games/play/:id", {}, (el, params) => {
     G.cleanup();
     const game = (MiniDB.get().games || MiniDB.GAMES).find(g => g.id === params.id);
     if (!game) {
-      el.innerHTML = `<div class="container-kid has-bottomnav">${MiniDash.emptyState("🔍", "That game does not exist.")}</div>${G.bottomNav("#/games")}`;
+      el.innerHTML = `<div class="container-kid">${MiniDash.emptyState("🔍", "That game does not exist.")}</div>`;
       return;
     }
     document.title = game.name + " – MiniTok Games";
     const m = document.querySelector('meta[name="description"]');
     if (m) m.setAttribute("content", game.desc || ("Play " + game.name + " on MiniTok."));
+
+    // Guests play the free demo through the guest shell (no login required).
+    if (!MiniAuth.currentUser()) {
+      if (window.MiniGamesPublic) window.MiniGamesPublic.openGuest(el, game);
+      return;
+    }
+
     const build = Z.reg[game.id];
     const api = openGame(el, game);
     if (api && !build) {
@@ -279,16 +287,9 @@
       const shuffled = Array.from(opts).sort(() => Math.random() - 0.5);
       stage.innerHTML = `
         <p class="hint" style="text-align:center">Round ${i + 1} of ${ROUNDS} · ${showWord ? "Which letter does it start with?" : "Find the matching letter!"}</p>
-        <div class="abc-big" aria-live="polite">${showWord ? ABC_WORDS[target].split(" ")[0] === target ? "" : "" : target}</div>
-        ${showWord ? `<div class="abc-big">${ABC_WORDS[target].split(" ").pop() === target ? "" : ""}</div><div class="abc-hint">${esc(ABC_WORDS[target])}</div>` : ""}
-        ${!showWord ? "" : ""}
+        ${showWord ? `<div class="abc-hint">${esc(ABC_WORDS[target])}</div>` : `<div class="abc-big" aria-live="polite">${target}</div>`}
         <div class="mq-answers">${shuffled.map(l =>
           `<button class="btn btn-ghost mq-opt" data-l="${l}" aria-label="Letter ${l}">${l}</button>`).join("")}</div>`;
-      // For "find the starting letter" mode the big letter is hidden; show the word prompt instead.
-      if (showWord) {
-        const big = stage.querySelector(".abc-big");
-        if (big) big.remove();
-      }
       stage.querySelectorAll("[data-l]").forEach(btn => btn.onclick = () => {
         if (locked) return;
         locked = true;

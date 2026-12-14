@@ -1,8 +1,9 @@
 /* Games Zone hub: catalog cards, categories, favourites, sections — plus the three legacy
    mini-games (Memory Match, Math Quiz, Tap the Mole) that keep their existing routes.
-   The hub renders inside the shared child sidebar layout so the Games entry stays visible
-   and highlighted, and shows Featured / Educational / Puzzle / Creative / Fun / Brain sections.
-   The five Phase-1 zone games live in games-zone.js / games-zone2.js via #/games/play/:id. */
+   The hub is PUBLIC: guests see the free Games Zone (search, categories, featured, popular)
+   rendered by games-public.js; logged-in users see the personalised child view with the
+   shared sidebar layout. The five Phase-1 zone games and the guest demo engines live in
+   games-zone.js / games-zone2.js / games-public.js via #/games/play/:id. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -54,12 +55,19 @@
   // Shared with games-money.js and games-budget.js so every game uses the same stage and navigation.
   window.MiniGames = { myChild, scores, saveScore, bestScore, bottomNav, cleanup };
 
-  // ---------- GAMES ZONE HUB ----------
-  R("games", { perm: "child" }, (el) => {
+  // ---------- GAMES ZONE HUB (public for guests, personalised for signed-in users) ----------
+  R("games", {}, (el) => {
     cleanup();
     document.title = "Games Zone – MiniTok";
     const m = document.querySelector('meta[name="description"]');
-    if (m) m.setAttribute("content", "Play safe, fun and educational kids games on MiniTok: ABC, puzzles, drawing, maths and more.");
+    if (m) m.setAttribute("content", "Play safe, fun and educational kids games on MiniTok: ABC, puzzles, drawing, maths and more. Free demos, no login needed.");
+
+    // Guests get the free public Games Zone (no login required).
+    if (!MiniAuth.currentUser()) {
+      if (window.MiniGamesPublic) window.MiniGamesPublic.hub(el);
+      return;
+    }
+
     const user = MiniAuth.currentUser();
     const child = myChild(user);
     const db = MiniDB.get();

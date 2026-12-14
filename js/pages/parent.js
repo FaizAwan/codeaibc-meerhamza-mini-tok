@@ -1,7 +1,6 @@
 /* Parent dashboard (#/parent/dashboard) with overview, children, screen time, approvals, comment moderation and settings.
-   FIX: the Child Profiles page now lets the parent set or reset each child's login
-   (username + 4-digit PIN) — the credentials the Child Login page authenticates against.
-   No existing records are changed or removed. */
+   The overview now includes a read-only "Daily Learning Path" section (today's progress, stars,
+   minutes and a 7-day history per child) computed from db.lpDays. No existing records are changed. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -67,6 +66,50 @@
             <a class="btn btn-peach btn-sm" href="#/parent/comments" data-go="#/parent/comments">Review comments 💬</a>
           </div></div>
       </div>
+      <h2 class="section-title">🧭 Daily Learning Path</h2>
+      ${MiniDash.table([
+        { label: "Child", render: c => `${esc(c.avatar || "🦊")} <strong>${esc(c.name)}</strong>` },
+        { label: "Today's path", render: c => {
+          const tk = window.MiniLearningPath ? MiniLearningPath.todayKey() : null;
+          const rec = tk ? (db.lpDays || []).find(p => p.childId === c.id && p.date === tk) : null;
+          if (!rec) return `<span class="hint">not started today</span>`;
+          const done = rec.steps.filter(s => s.done).length;
+          const stars = rec.steps.reduce((a, s) => a + (s.done ? s.stars : 0), 0);
+          const pct = Math.round((done / rec.steps.length) * 100);
+          return `<span class="lp-mini-bar" role="img" aria-label="${done} of ${rec.steps.length} steps done"><i style="width:${pct}%"></i></span> ${done}/${rec.steps.length} · ⭐ ${stars}${rec.done ? " 🏅" : ""}`;
+        } },
+        { label: "Learning time today", render: c => {
+          const tk = window.MiniLearningPath ? MiniLearningPath.todayKey() : null;
+          const rec = tk ? (db.lpDays || []).find(p => p.childId === c.id && p.date === tk) : null;
+          if (!rec) return "—";
+          const secs = rec.steps.reduce((a, s) => a + (s.done ? s.secs : 0), 0);
+          return secs ? Math.floor(secs / 60) + " min " + (secs % 60) + "s" : "—";
+        } },
+        { label: "Streak", render: c => window.MiniLearningPath ? `🔥 ${MiniLearningPath.streak(c.id)} days` : "—" }
+      ], kids, "No children to report on yet.")}
+      <h3 style="margin:14px 0 8px">🕘 Last 7 days of learning</h3>
+      ${(() => {
+        const rows = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+          kids.forEach(c => {
+            const rec = (db.lpDays || []).find(p => p.childId === c.id && p.date === key);
+            if (!rec) return;
+            const done = rec.steps.filter(s => s.done).length;
+            const secs = rec.steps.reduce((a, s) => a + (s.done ? s.secs : 0), 0);
+            rows.push({ date: key, child: c, done, total: rec.steps.length, stars: rec.steps.reduce((a, s) => a + (s.done ? s.stars : 0), 0), secs, badge: rec.badge });
+          });
+        }
+        return MiniDash.table([
+          { label: "Date", render: r => esc(r.date) },
+          { label: "Child", render: r => esc(r.child.name) },
+          { label: "Steps", render: r => `${r.done}/${r.total}` },
+          { label: "Stars", render: r => "⭐ " + r.stars },
+          { label: "Time", render: r => r.secs ? Math.floor(r.secs / 60) + " min " + (r.secs % 60) + "s" : "—" },
+          { label: "Badge", render: r => r.badge ? "🏅 Daily Path Champion" : "—" }
+        ], rows, "No learning-path history yet. When your children use the Daily Path, it appears here.");
+      })()}
       <h2 class="section-title">🎮 Game activity</h2>
       ${MiniDash.table([
         { label: "Child", render: c => `${esc(c.avatar || "🦊")} <strong>${esc(c.name)}</strong>` },

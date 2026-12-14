@@ -150,6 +150,8 @@
       gameCats: GAME_CATS.map(c => ({ ...c })),
       achDefs: ACH_DEFS.map(a => ({ ...a, criteria: { ...a.criteria } })),
       achEarned: [],
+      // Daily Learning Path: one record per child per day (steps, stars, completion, time).
+      lpDays: [],
       reports: [],
       reviews: [],
       favorites: [],
@@ -200,6 +202,9 @@
     if (!Array.isArray(d.achDefs)) d.achDefs = [];
     ACH_DEFS.forEach(a => { if (!d.achDefs.some(x => x.id === a.id)) d.achDefs.push({ ...a, criteria: { ...a.criteria } }); });
     if (!Array.isArray(d.achEarned)) d.achEarned = [];
+
+    // Daily Learning Path records (older saved data simply gets the new empty collection).
+    if (!Array.isArray(d.lpDays)) d.lpDays = [];
 
     // Fill in thumbnails and playable demo URLs for older saved videos (never overwrites an existing value).
     if (Array.isArray(d.videos)) {

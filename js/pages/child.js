@@ -1,7 +1,5 @@
 /* Child dashboard (#/child/dashboard), the TikTok-style vertical swipe feed (#/feed) and the other child pages.
-   FIX: myChild() now resolves the logged-in child's OWN profile when the session came from
-   the Child Login (session user id === child profile id), instead of always falling back to
-   the first child of the parent. Everything else is unchanged. */
+   The dashboard hero now links to the new Daily Learning Path (#/learning). Everything else is unchanged. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -29,7 +27,7 @@
   function bottomNav(active) {
     const items = [
       ["#/child/dashboard", "🏠", "Home"],
-      ["#/explore", "🔎", "Explore"],
+      ["#/learning", "🧭", "Path"],
       ["#/games", "🎮", "Games"],
       ["#/favorites", "⭐", "Favorites"],
       ["#/profile", "👤", "Profile"]
@@ -58,6 +56,11 @@
     const favs = db.favorites.filter(f => f.userId === user.id).length;
     const notes = db.notifications.filter(n => n.userId === user.id && !n.read).length;
     const published = safeVideos(user);
+    // Today's Learning Path progress (if today's path exists yet).
+    const tk = window.MiniLearningPath ? MiniLearningPath.todayKey() : null;
+    const lp = tk ? (db.lpDays || []).find(p => p.childId === child.id && p.date === tk) : null;
+    const lpDone = lp ? lp.steps.filter(s => s.done).length : 0;
+    const lpTotal = lp ? lp.steps.length : 6;
 
     // Shared sidebar layout: Games (gamepad) is a permanent, highlighted-when-active entry.
     MiniDash.layout(el, "child", "#/child/dashboard", (main) => {
@@ -71,7 +74,8 @@
           </div>
           <a class="btn btn-sky" href="#/feed" data-go="#/feed">▶ Start watching</a>
           <a class="btn btn-yellow" href="#/games" data-go="#/games" aria-label="Games">🎮 Games</a>
-          <a class="btn btn-mint" href="#/notifications" data-go="#/notifications" aria-label="Notifications">🔔${notes ? " " + notes : ""}</a>
+          <a class="btn btn-mint" href="#/learning" data-go="#/learning" aria-label="Daily Learning Path${lp ? ", " + lpDone + " of " + lpTotal + " steps done" : ""}">🧭 Today's Path${lp ? ` <span class="badge badge-info">${lpDone}/${lpTotal}</span>` : ""}</a>
+          <a class="btn btn-peach" href="#/notifications" data-go="#/notifications" aria-label="Notifications">🔔${notes ? " " + notes : ""}</a>
         </section>
         <div class="stats-grid" style="margin-bottom:18px">
           ${MiniDash.statCard("Videos watched", watched, "🎥", "#9fd8f5")}

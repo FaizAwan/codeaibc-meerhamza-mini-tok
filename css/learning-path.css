@@ -1,0 +1,100 @@
+/* Daily Learning Path: kid-friendly path steps, progress bar, unlock/star animations,
+   completion confetti and print-safe layout. Built on the existing MiniTok design tokens. */
+
+/* ----- Hero ----- */
+.lp-hero {
+  position: relative; overflow: hidden; border-radius: var(--radius);
+  padding: 24px 18px; text-align: center; color: #fff; margin-bottom: 18px;
+  background:
+    radial-gradient(420px 200px at 50% 0%, rgba(255, 236, 170, .4), transparent 70%),
+    linear-gradient(160deg, #7b61d9 0%, #5a4a8f 60%, #3b2f63 100%);
+}
+.lp-hero .mascot-big { font-size: 64px; }
+.lp-hero h1 { margin: 6px 0 4px; font-size: clamp(22px, 4vw, 32px); }
+.lp-hero p { margin: 0; opacity: .92; }
+.lp-chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.lp-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+  border-radius: 999px; background: rgba(255,255,255,.18); font-weight: 800; font-size: 14px;
+}
+
+/* ----- Progress bar ----- */
+.lp-progress-card { max-width: 560px; margin: 0 auto 18px; }
+.lp-bar {
+  height: 18px; border-radius: 999px; background: #f1ecfa;
+  border: 1px solid var(--border); overflow: hidden; margin-top: 8px;
+}
+.lp-bar-fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--primary));
+  transition: width .5s ease;
+}
+
+/* ----- Step cards ----- */
+.lp-steps { display: grid; gap: 12px; grid-template-columns: 1fr; max-width: 640px; margin: 0 auto; }
+@media (min-width: 720px) { .lp-steps { grid-template-columns: 1fr 1fr; } }
+.lp-step {
+  display: flex; align-items: center; gap: 12px; text-align: left; width: 100%;
+  padding: 14px 16px; cursor: pointer; font: inherit; color: var(--text);
+  border: 2px solid var(--border); background: var(--surface);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow);
+  transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;
+  animation: fadeUp .35s ease both;
+}
+.lp-step:hover:not(:disabled) { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.lp-step:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; }
+.lp-step:disabled { cursor: not-allowed; opacity: .6; }
+.lp-step.current { border-color: var(--secondary); background: var(--secondary-soft); }
+.lp-step.done { border-color: var(--success); background: #f2fcf7; }
+.lp-step .lp-ic { font-size: 34px; line-height: 1; flex: 0 0 auto; }
+.lp-step .lp-name { font-weight: 800; }
+.lp-step .lp-sub { font-size: 12px; color: var(--muted); font-weight: 700; }
+.lp-step .lp-state { margin-left: auto; font-size: 22px; flex: 0 0 auto; }
+.lp-step.done .lp-state { animation: lpPop .4s ease both; }
+@keyframes lpPop { from { transform: scale(.4); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+.lp-step.just-unlocked { animation: fadeUp .35s ease both, lpGlow 1.2s ease .1s both; }
+@keyframes lpGlow { 0% { box-shadow: 0 0 0 6px rgba(20,184,166,.35); } 100% { box-shadow: var(--shadow); } }
+
+/* ----- Activity panel (open step) ----- */
+.lp-activity {
+  grid-column: 1 / -1; max-width: 640px; margin: 0 auto; width: 100%;
+  border: 3px dashed var(--secondary); background: #fbfaff;
+}
+.lp-activity .lp-big { font-size: clamp(48px, 12vw, 88px); text-align: center; line-height: 1.15; margin: 6px 0; }
+.lp-activity .lp-q { font-family: var(--font-display); font-size: clamp(19px, 3.5vw, 26px); font-weight: 800; text-align: center; margin: 8px 0 14px; }
+.lp-opts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.lp-opt { font-size: clamp(17px, 2.5vw, 22px); padding: 12px 26px; min-height: 48px; }
+.lp-opt.correct { background: var(--success); color: #fff; border-color: var(--success); animation: popIn .3s ease; }
+.lp-opt.wrong { background: var(--error); color: #fff; border-color: var(--error); animation: shake .35s ease; }
+.lp-urdu { font-size: clamp(38px, 9vw, 64px); font-weight: 800; }
+
+/* ----- Completion celebration ----- */
+.lp-confetti-overlay {
+  position: fixed; inset: 0; z-index: 195; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(43, 35, 80, .45);
+}
+.lp-confetti-overlay .lp-badge-card {
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  padding: 30px 26px; text-align: center; max-width: 360px; width: calc(100% - 40px);
+  animation: popIn .35s ease both; position: relative; overflow: hidden;
+}
+.lp-confetti-overlay .big { font-size: 72px; animation: float 3s ease-in-out infinite; }
+.lp-confetti-overlay span.cf {
+  position: absolute; top: -14px; font-size: 15px; animation: lpFall 1.8s ease-in forwards;
+}
+@keyframes lpFall { to { transform: translateY(480px) rotate(300deg); opacity: 0; } }
+
+/* ----- Parent summary mini bars ----- */
+.lp-mini-bar {
+  height: 12px; width: 130px; border-radius: 999px; background: #f1ecfa;
+  border: 1px solid var(--border); overflow: hidden; display: inline-block; vertical-align: middle;
+}
+.lp-mini-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--primary)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-step, .lp-step.done .lp-state, .lp-step.just-unlocked,
+  .lp-confetti-overlay .big, .lp-confetti-overlay span.cf,
+  .lp-opt.correct, .lp-opt.wrong { animation: none !important; }
+  .lp-bar-fill, .lp-step { transition: none !important; }
+}

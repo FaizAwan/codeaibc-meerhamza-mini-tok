@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/games.css" />
   <link rel="stylesheet" href="css/admin.css" />
   <link rel="stylesheet" href="css/achievements.css" />
+  <link rel="stylesheet" href="css/learning-path.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- Three.js loaded as an ES module (classic build/three.min.js is deprecated). Exposes window.THREE. -->
   <script type="module">
@@ -79,6 +80,9 @@
   <script src="js/master-games.js"></script>
   <!-- Achievement Room: must load after master.js (uses MiniMaster.page) and games.js (uses MiniGames.myChild). -->
   <script src="js/pages/achievements.js"></script>
+  <!-- Daily Learning Path: uses MiniGames.myChild and is read by the parent dashboard, so it
+       loads after games.js and before parent.js. -->
+  <script src="js/pages/learning-path.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

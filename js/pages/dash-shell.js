@@ -3,10 +3,10 @@
   const esc = MiniUI.esc;
 
   const NAV = {
-    // Child accounts get their own sidebar; the Games entry (gamepad icon) is a permanent entry,
-    // and My Achievement Room (trophy) is linked right after it.
+    // Child accounts get their own sidebar; the Games entry (gamepad) is a permanent entry,
+    // My Achievement Room (trophy) and the Daily Learning Path (compass) follow it.
     child: [
-      ["#/child/dashboard", "🏠", "Home"], ["#/games", "🎮", "Games"], ["#/achievements", "🏆", "Achievements"],
+      ["#/child/dashboard", "🏠", "Home"], ["#/learning", "🧭", "Daily Path"], ["#/games", "🎮", "Games"], ["#/achievements", "🏆", "Achievements"],
       ["#/favorites", "⭐", "Favorites"],
       ["#/history", "🕘", "History"], ["#/profile", "👤", "Profile"]
     ],

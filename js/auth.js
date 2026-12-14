@@ -32,9 +32,13 @@
     return db.sessionUser || null;
   }
 
+  // Super Admin (and the Root Owner) always has full access to every page,
+  // regardless of what the editable role table says.
   function can(perm) {
     const u = currentUser();
-    return !!u && perms(u.role).includes(perm);
+    if (!u) return false;
+    if (u.role === "super_admin") return true;
+    return perms(u.role).includes(perm);
   }
 
   function isSuperAdmin(user) {

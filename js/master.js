@@ -62,7 +62,7 @@
   }
 
   function userStatus(u) {
-    if (u.suspended) return `<span class="badge badge-bad">suspended</span>`;
+    if (u.suspended) return `<span class="badge badge-bad">deactivated</span>`;
     return `<span class="badge">active</span>`;
   }
 
@@ -76,6 +76,21 @@
     if (canGrantSuperAdmin()) roles.push("super_admin");
     if (selected === "super_admin" && !roles.includes("super_admin")) roles.push("super_admin");
     return roles.map(r => `<option value="${r}" ${r === selected ? "selected" : ""}>${esc(MiniAuth.ROLE_LABEL[r])}</option>`).join("");
+  }
+
+  // Deactivates (suspends) or reactivates an account, with confirmation and Root Owner protection.
+  async function toggleActive(u) {
+    if (isRoot(u)) return MiniUI.toast("The Root Owner account cannot be deactivated.", "error");
+    if (!canManage(u)) return MiniUI.toast("Only the Root Owner can manage Super Admin accounts.", "error");
+    const ok = await MiniUI.confirmDialog((u.suspended ? "Reactivate " : "Deactivate ") + u.name + " (" + u.email + ")?");
+    if (!ok) return;
+    u.suspended = !u.suspended;
+    logChange(u.suspended ? "user_deactivated" : "user_activated", u.email);
+    if (u.suspended) MiniDB.notify(u.id, "Your account was deactivated by the platform owner.");
+    else MiniDB.notify(u.id, "Your account was reactivated. Welcome back! 🎉");
+    MiniDB.save();
+    MiniUI.toast(u.suspended ? "Account deactivated ⛔" : "Account activated ✅");
+    MiniRouter.render();
   }
 
   // ---------- MASTER DASHBOARD ----------
@@ -93,7 +108,7 @@
       ["Published videos", videos.filter(v => v.status === "published").length, "🌟", "#b5ecd6"],
       ["Reported videos", db.reports.filter(r => r.status !== "closed").length, "🚩", "#ffb4b4"],
       ["Active accounts", db.users.filter(u => !u.suspended).length, "✅", "#b5ecd6"],
-      ["Suspended accounts", db.users.filter(u => u.suspended).length, "⛔", "#ffb4b4"]
+      ["Deactivated accounts", db.users.filter(u => u.suspended).length, "⛔", "#ffb4b4"]
     ];
     b.innerHTML = `
       <div class="stats-grid" style="margin-bottom:18px">
@@ -113,8 +128,8 @@
     MiniCharts.categoryBars("ms-cats");
   });
 
-  // ---------- USERS: LIST, SEARCH, FILTER ----------
-  page("master/users", "All users", "Search, filter, add, edit, suspend and manage every account", (b) => {
+  // ---------- USERS: LIST, SEARCH, FILTER, DEACTIVATE ----------
+  page("master/users", "All users", "Search, filter, add, edit, deactivate and manage every account", (b) => {
     const db = MiniDB.get();
     const q = (window.__mUserQ || "").toLowerCase();
     const roleF = window.__mUserRole || "all";
@@ -134,21 +149,25 @@
           <option value="all">All roles</option>
           ${["parent", "child", "creator", "moderator", "admin", "super_admin"].map(r => `<option value="${r}" ${roleF === r ? "selected" : ""}>${esc(MiniAuth.ROLE_LABEL[r])}</option>`).join("")}
         </select>
-        <select class="input" id="mstatus" style="max-width:160px" aria-label="Filter by status">
+        <select class="input" id="mstatus" style="max-width:180px" aria-label="Filter by status">
           <option value="all">All statuses</option>
           <option value="active" ${statusF === "active" ? "selected" : ""}>Active</option>
-          <option value="suspended" ${statusF === "suspended" ? "selected" : ""}>Suspended</option>
+          <option value="suspended" ${statusF === "suspended" ? "selected" : ""}>Deactivated</option>
         </select>
         <a class="btn btn-mint" href="#/master/users/new" data-go="#/master/users/new">➕ Add user</a>
       </div>
       ${MiniDash.table([
-        { label: "Name", render: u => `<strong>${esc(u.name)}</strong><div class="hint">${esc(u.username ? "@" + u.username + " · " : "")}${esc(u.email)}</div>` },
+        { label: "Name", render: u => `<strong>${esc(u.name)}</strong><div class="hint">${esc(u.username ? "@" + u.username : "no username")}</div>` },
+        { label: "Email", render: u => esc(u.email) },
         { label: "Role", render: u => roleBadge(u) },
         { label: "Status", render: u => userStatus(u) },
         { label: "Joined", render: u => MiniUI.fmtDate(u.created || Date.now()) },
         { label: "Actions", render: u => `<div class="row-actions">
           <a class="btn btn-sm btn-sky" href="#/master/users/${esc(u.id)}" data-go="#/master/users/${esc(u.id)}">View</a>
           <a class="btn btn-sm btn-ghost" href="#/master/users/${esc(u.id)}/edit" data-go="#/master/users/${esc(u.id)}/edit">Edit</a>
+          ${u.suspended
+            ? `<button class="btn btn-sm btn-mint" data-activate="${esc(u.id)}">Activate</button>`
+            : `<button class="btn btn-sm btn-danger" data-deactivate="${esc(u.id)}" ${isRoot(u) ? "disabled title='The Root Owner cannot be deactivated'" : ""}>Deactivate</button>`}
         </div>` }
       ], pg.slice, "No users match your search.")}
       ${MiniUI.pagerHtml(pg.page, pg.total, "musers")}`;
@@ -156,6 +175,15 @@
     b.querySelector("#mq").addEventListener("input", e => { window.__mUserQ = e.target.value; window.__pages.musers = 1; MiniRouter.render(); });
     b.querySelector("#mrole").addEventListener("change", e => { window.__mUserRole = e.target.value; window.__pages.musers = 1; MiniRouter.render(); });
     b.querySelector("#mstatus").addEventListener("change", e => { window.__mUserStatus = e.target.value; window.__pages.musers = 1; MiniRouter.render(); });
+
+    b.querySelectorAll("[data-deactivate]").forEach(x => x.onclick = () => {
+      const u = db.users.find(y => y.id === x.getAttribute("data-deactivate"));
+      if (u) toggleActive(u);
+    });
+    b.querySelectorAll("[data-activate]").forEach(x => x.onclick = () => {
+      const u = db.users.find(y => y.id === x.getAttribute("data-activate"));
+      if (u) toggleActive(u);
+    });
   });
 
   // ---------- USERS: ADD ----------
@@ -217,7 +245,7 @@
           <div class="row-actions" style="margin-top:14px">
             <a class="btn btn-sm btn-sky" href="#/master/users/${esc(u.id)}/edit" data-go="#/master/users/${esc(u.id)}/edit">Edit</a>
             <button class="btn btn-sm btn-ghost" id="mu-reset">Reset password</button>
-            <button class="btn btn-sm btn-yellow" id="mu-toggle">${u.suspended ? "Activate" : "Suspend"}</button>
+            <button class="btn btn-sm btn-yellow" id="mu-toggle">${u.suspended ? "Activate" : "Deactivate"}</button>
             <button class="btn btn-sm btn-danger" id="mu-del">Delete</button>
           </div>
         </div>
@@ -230,16 +258,7 @@
     if (!canManage(u)) { ["mu-reset", "mu-toggle", "mu-del"].forEach(x => { b.querySelector("#" + x).disabled = true; }); }
     if (isRoot(u)) b.querySelector("#mu-del").title = "The Root Owner account cannot be deleted.";
 
-    b.querySelector("#mu-toggle").onclick = async () => {
-      if (isRoot(u)) return MiniUI.toast("The Root Owner account cannot be suspended.", "error");
-      const ok = await MiniUI.confirmDialog((u.suspended ? "Activate " : "Suspend ") + u.name + "?");
-      if (!ok) return;
-      u.suspended = !u.suspended;
-      logChange(u.suspended ? "user_suspended" : "user_activated", u.email);
-      MiniDB.save();
-      MiniUI.toast(u.suspended ? "Account suspended ⛔" : "Account activated ✅");
-      MiniRouter.render();
-    };
+    b.querySelector("#mu-toggle").onclick = () => toggleActive(u);
 
     b.querySelector("#mu-del").onclick = async () => {
       if (isRoot(u)) return MiniUI.toast("The Root Owner account cannot be deleted.", "error");
@@ -282,7 +301,7 @@
         <div class="field"><label for="er">Role</label><select class="input" id="er" ${lockRole ? "disabled" : ""}>${roleOptions(u.role)}</select></div>
         <div class="field"><label for="es">Status</label><select class="input" id="es" ${lockRole || isRoot(u) ? "disabled" : ""}>
           <option value="active" ${!u.suspended ? "selected" : ""}>Active</option>
-          <option value="suspended" ${u.suspended ? "selected" : ""}>Suspended</option></select></div>
+          <option value="suspended" ${u.suspended ? "selected" : ""}>Deactivated</option></select></div>
         ${isRoot(u) ? `<p class="hint">👑 This is the Root Owner. Its role and status are permanently locked.</p>` : ""}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-mint" type="submit">Save changes</button>

@@ -1,7 +1,9 @@
 /* Games Zone engine part 1: shared game shell (pause, restart, sound, instructions, stars,
-   difficulty, per-child progress and play-time) plus the ABC Alphabet Game and Math Challenge.
-   Part 2 (Memory Matching, Jigsaw, Drawing Pad) lives in games-zone2.js.
-   The play route is PUBLIC: guests play the free demos through the guest shell in games-public.js. */
+   difficulty, per-child progress and play-time), the shared SVG game-thumbnail generator,
+   the play-route dispatcher (guests are login-gated via the Play-Now flow) and the
+   ABC Alphabet Game + Math Challenge engines.
+   Part 2 (Memory Matching, Jigsaw, Drawing Pad) lives in games-zone2.js; five more engines
+   (shapes, animal, bubble, coloring, maze) are registered in games-public.js. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -36,6 +38,30 @@
     if (Z.soundOn()) localStorage.removeItem("minitok_game_sound");
     else localStorage.setItem("minitok_game_sound", "1");
     return Z.soundOn();
+  };
+
+  // ---------- SVG game thumbnails (colourful, zero external assets, no layout shift) ----------
+  const THUMB_GRADS = {
+    educational: ["#9fd8f5", "#c9b8f5"],
+    puzzle: ["#c8f4ee", "#9fd8f5"],
+    creative: ["#ffd3d3", "#ffec9e"],
+    fun: ["#ffec9e", "#ffd7bf"],
+    brain: ["#c9b8f5", "#ffd3d3"]
+  };
+  let thumbCount = 0;
+  // Returns an inline <svg> thumbnail with a unique gradient id per call.
+  Z.gameThumb = function (g) {
+    const [a, b] = THUMB_GRADS[g.cat] || THUMB_GRADS.fun;
+    const id = "gzg" + (++thumbCount);
+    return `<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(g.name)} thumbnail">
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="${a}"></stop><stop offset="1" stop-color="${b}"></stop></linearGradient></defs>
+      <rect width="200" height="150" fill="url(#${id})"></rect>
+      <circle cx="28" cy="26" r="24" fill="rgba(255,255,255,.35)"></circle>
+      <circle cx="176" cy="124" r="30" fill="rgba(255,255,255,.25)"></circle>
+      <circle cx="160" cy="30" r="10" fill="rgba(255,255,255,.4)"></circle>
+      <text x="100" y="96" font-size="58" text-anchor="middle">${esc(g.icon || "🎮")}</text>
+    </svg>`;
   };
 
   // ---------- Time + progress (all through MiniDB) ----------
@@ -117,7 +143,6 @@
 
     const stageEl = el.querySelector("#gz-stage");
     const scoreEl = el.querySelector("#gz-score");
-    const starsEl = el.querySelector("#gz-stars");
     let paused = false, started = false, startTs = Date.now(), pausedAt = 0, pausedTotal = 0, ended = false;
     const cleanups = [];
     let onCleanup = () => {};
@@ -239,29 +264,49 @@
   }
   Z.openGame = openGame;
 
-  // ---------- Route dispatcher (public: guests play free demos) ----------
+  // ---------- Route dispatcher ----------
+  // Guests must log in before playing: the game is remembered and account selection opens,
+  // then the child is sent straight back into the game after a successful login.
   R("games/play/:id", {}, (el, params) => {
     G.cleanup();
     const game = (MiniDB.get().games || MiniDB.GAMES).find(g => g.id === params.id);
     if (!game) {
-      el.innerHTML = `<div class="container-kid">${MiniDash.emptyState("🔍", "That game does not exist.")}</div>`;
+      document.title = "Game not found – MiniTok";
+      el.innerHTML = `<div class="container-kid has-bottomnav">
+        ${MiniDash.emptyState("🔍", "That game does not exist. It may have been removed.")}
+        <div style="text-align:center"><a class="btn btn-sky" href="#/games" data-go="#/games">← Back to games</a></div></div>`;
       return;
     }
     document.title = game.name + " – MiniTok Games";
     const m = document.querySelector('meta[name="description"]');
     if (m) m.setAttribute("content", game.desc || ("Play " + game.name + " on MiniTok."));
 
-    // Guests play the free demo through the guest shell (no login required).
     if (!MiniAuth.currentUser()) {
-      if (window.MiniGamesPublic) window.MiniGamesPublic.openGuest(el, game);
+      if (window.MiniAuthFlow) window.MiniAuthFlow.rememberPendingGame(game.id);
+      MiniUI.toast("Log in to play " + game.name + " 🎮");
+      MiniRouter.go("#/login/select");
       return;
     }
 
-    const build = Z.reg[game.id];
-    const api = openGame(el, game);
-    if (api && !build) {
-      api.stage.innerHTML = MiniDash.emptyState("🛠️", "This game is being built. Check back soon!");
+    // Engine-less games get a friendly "coming soon" screen (their buttons still work).
+    if (!Z.reg[game.id]) {
+      el.innerHTML = `<div class="container-kid has-bottomnav">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" id="gz-back">← Back to games</button>
+          <h1 style="margin:0;font-size:clamp(20px,3vw,28px)">${esc(game.icon || "🎮")} ${esc(game.name)}</h1></div>
+        <div class="card">${MiniDash.emptyState("🛠️", "This game is being built right now and will launch soon. Meanwhile, try one of the playable games!")}
+          <div style="text-align:center"><a class="btn btn-sky" href="#/games" data-go="#/games">🎮 Back to Games Gallery</a></div></div></div>${G.bottomNav("#/games")}`;
+      el.querySelector("#gz-back").onclick = () => MiniRouter.go("#/games");
+      return;
     }
+
+    openGame(el, game);
+  });
+
+  // ---------- Friendly slug aliases (deep links keep working) ----------
+  const SLUGS = { "abc-learning": "abc", "memory-match": "memory", "jigsaw-puzzle": "jigsaw", "drawing": "drawpad", "math-challenge": "mathc" };
+  Object.keys(SLUGS).forEach(slug => {
+    R("games/" + slug, {}, () => { MiniRouter.go("#/games/play/" + SLUGS[slug]); });
   });
 
   // ================= ABC ALPHABET GAME =================

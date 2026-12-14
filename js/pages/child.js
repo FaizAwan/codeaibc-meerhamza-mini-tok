@@ -22,7 +22,7 @@
     const items = [
       ["#/child/dashboard", "🏠", "Home"],
       ["#/explore", "🔎", "Explore"],
-      ["#/feed", "🎬", "Upload"],
+      ["#/games", "🎮", "Games"],
       ["#/favorites", "⭐", "Favorites"],
       ["#/profile", "👤", "Profile"]
     ];
@@ -59,7 +59,8 @@
             <p class="hint" style="margin:0">What do you want to learn today?</p>
           </div>
           <a class="btn btn-sky" href="#/feed" data-go="#/feed">▶ Start watching</a>
-          <a class="btn btn-yellow" href="#/notifications" data-go="#/notifications" aria-label="Notifications">🔔${notes ? " " + notes : ""}</a>
+          <a class="btn btn-yellow" href="#/games" data-go="#/games" aria-label="Games">🎮 Games</a>
+          <a class="btn btn-mint" href="#/notifications" data-go="#/notifications" aria-label="Notifications">🔔${notes ? " " + notes : ""}</a>
         </section>
         <div class="stats-grid" style="margin-bottom:18px">
           ${MiniDash.statCard("Videos watched", watched, "🎥", "#9fd8f5")}

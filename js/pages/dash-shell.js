@@ -5,6 +5,7 @@
   const NAV = {
     parent: [
       ["#/parent", "🏠", "Overview"], ["#/parent/children", "👧", "Child Profiles"], ["#/parent/screen-time", "⏱️", "Screen Time"],
+      ["#/parent/gaming", "🎮", "Games & Limits"], ["#/parent/game-history", "🕹️", "Gaming History"],
       ["#/parent/history", "🕘", "Watch History"], ["#/parent/approved", "✅", "Approved Videos"], ["#/parent/blocked", "⛔", "Blocked Videos"],
       ["#/parent/approval", "🔐", "Content Approval"], ["#/parent/comments", "💬", "Comment Approval"], ["#/parent/reports", "📊", "Activity Reports"],
       ["#/parent/notifications", "🔔", "Notifications"], ["#/parent/pin", "🔢", "Parental PIN"], ["#/parent/settings", "⚙️", "Account Settings"]

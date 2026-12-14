@@ -1,6 +1,6 @@
-/* Kids games: Memory Match, Math Quiz and Tap the Mole, plus the Games hub that also links the
-   money-maths games (games-money.js) and the budget games (games-budget.js).
-   Scores are saved per child in MiniDB. */
+/* Games Zone hub: catalog cards, categories, favourites, sections — plus the three legacy
+   mini-games (Memory Match, Math Quiz, Tap the Mole) that keep their existing routes.
+   The five Phase-1 zone games live in games-zone.js / games-zone2.js via #/games/play/:id. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -52,77 +52,130 @@
   // Shared with games-money.js and games-budget.js so every game uses the same stage and navigation.
   window.MiniGames = { myChild, scores, saveScore, bestScore, bottomNav, cleanup };
 
-  const GAME_NAMES = {
-    memory: "🧠 Memory Match", math: "🔢 Math Quiz", mole: "🐹 Tap the Mole",
-    coinquiz: "🪙 Coin Quiz", changemaker: "🧾 Change Maker", goalmatch: "🐷 Savings Goal",
-    budget: "💰 Budget Challenge", runner: "🏃 Savings Runner"
-  };
-
-  // ---------- GAMES HUB ----------
+  // ---------- GAMES ZONE HUB ----------
   R("games", { perm: "child" }, (el) => {
     cleanup();
+    document.title = "Games Zone – MiniTok";
+    const m = document.querySelector('meta[name="description"]');
+    if (m) m.setAttribute("content", "Play safe, fun and educational kids games on MiniTok: ABC, puzzles, drawing, maths and more.");
     const user = MiniAuth.currentUser();
     const child = myChild(user);
-    const coins = child.coins || 0;
-    const best = {
-      memory: bestScore(user, "memory"),
-      math: bestScore(user, "math"),
-      mole: bestScore(user, "mole"),
-      coinquiz: bestScore(user, "coinquiz"),
-      changemaker: bestScore(user, "changemaker"),
-      goalmatch: bestScore(user, "goalmatch"),
-      budget: bestScore(user, "budget"),
-      runner: bestScore(user, "runner")
-    };
-    const fmtBest = (v, unit) => v ? v + " " + unit : "not played yet";
-    // A game card: emoji, title, description, difficulty badge, best score.
-    const card = (id, icon, title, desc, diff, bestText) => `
-      <div class="card game-card" data-game="${id}" role="button" tabindex="0" aria-label="Play ${title}">
-        <div style="font-size:44px">${icon}</div><h3 style="margin:8px 0 2px">${title}</h3>
-        <span class="badge badge-info" style="margin-bottom:6px">Level: ${diff}</span>
-        <p class="hint">${desc}</p>
-        <p class="hint"><strong>Best:</strong> ${bestText}</p>
+    const db = MiniDB.get();
+    const blocked = db.blockedGames || [];
+    const eduOnly = !!child.eduOnly;
+    const maxAge = child.gameMaxAge || 12;
+
+    // Everything the child is allowed to see right now.
+    const avail = (db.games || MiniDB.GAMES).filter(g =>
+      g.status === "published" && g.enabled !== false &&
+      !blocked.includes(g.id) && (g.age || 3) <= maxAge &&
+      (!eduOnly || g.cat === "educational" || g.cat === "brain")
+    );
+
+    const favIds = (db.favGames || []).filter(f => f.childId === child.id).map(f => f.gameId);
+    const sessions = (db.gameSessions || []).filter(s => s.childId === child.id);
+    const playsOf = id => sessions.filter(s => s.gameId === id).length;
+    const lastPlayed = id => sessions.filter(s => s.gameId === id).reduce((m, s) => Math.max(m, s.at), 0);
+
+    const filter = window.__gzCat || "all";
+    const shown = filter === "all" ? avail : avail.filter(g => g.cat === filter);
+
+    const recent = avail.filter(g => lastPlayed(g.id)).sort((a, b) => lastPlayed(b.id) - lastPlayed(a.id)).slice(0, 4);
+    const popular = avail.slice().sort((a, b) => playsOf(b.id) - playsOf(a.id)).filter(g => playsOf(g.id) > 0).slice(0, 4);
+    const recommended = avail.filter(g => !playsOf(g.id)).slice(0, 4);
+    const favList = avail.filter(g => favIds.includes(g.id));
+
+    // Minutes of game time used today vs the parent's limit.
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const used = Math.round(sessions.filter(s => s.at >= start.getTime()).reduce((a, s) => a + (s.dur || 0), 0) / 60);
+    const limit = child.gameLimit || 45;
+    const left = Math.max(0, limit - used);
+
+    const cats = db.gameCats || MiniDB.GAME_CATS;
+
+    function card(g) {
+      const playable = !!g.playable;
+      const fav = favIds.includes(g.id);
+      const plays = playsOf(g.id);
+      const stars = ((db.gameProgress || []).find(p => p.childId === child.id && p.gameId === g.id) || {}).stars || 0;
+      return `<div class="card gz-card ${playable ? "" : "locked"}" data-game="${esc(g.id)}">
+        <button class="gz-flag" data-flag="${esc(g.id)}" aria-label="Report ${esc(g.name)}">🚩</button>
+        <button class="gz-heart ${fav ? "on" : ""}" data-fav="${esc(g.id)}" aria-label="${fav ? "Remove " + esc(g.name) + " from favourites" : "Add " + esc(g.name) + " to favourites"}" aria-pressed="${fav}">${fav ? "❤️" : "🤍"}</button>
+        <div class="gz-thumb">${g.thumbImg ? `<img src="${esc(g.thumbImg)}" alt="${esc(g.name)} thumbnail" loading="lazy" onerror="this.remove()">` : esc(g.icon || "🎮")}</div>
+        <h3 style="margin:0;font-size:17px">${esc(g.name)}</h3>
+        <div class="gz-badges">
+          <span class="badge">${esc(MiniDB.gameCat(g.cat).icon)} ${esc(MiniDB.gameCat(g.cat).name)}</span>
+          <span class="badge badge-info">${g.age}+</span>
+          ${plays ? `<span class="badge badge-warn">▶ ${plays}</span>` : ""}
+          ${stars ? `<span class="gz-stars" aria-label="${stars} of 3 stars">${"⭐".repeat(stars)}</span>` : ""}
+        </div>
+        <p class="hint" style="margin:0">${esc(g.desc || "")}</p>
+        ${playable
+          ? `<a class="btn btn-sky gz-play" href="#/games/play/${esc(g.id)}" data-go="#/games/play/${esc(g.id)}">▶ Play now</a>`
+          : `<button class="btn btn-ghost gz-play" disabled>Coming soon</button>`}
       </div>`;
+    }
+
+    function section(title, list, emptyIcon, emptyText) {
+      return `<h2 class="section-title">${title}</h2>` +
+        (list.length ? `<div class="gz-grid">${list.map(card).join("")}</div>` : MiniDash.emptyState(emptyIcon, emptyText));
+    }
+
     el.innerHTML = `
       <div class="container-kid has-bottomnav">
         <section class="glass" style="padding:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
           <div class="mascot-big" style="font-size:64px">🎮</div>
           <div style="flex:1;min-width:200px">
             <h1 style="margin:0 0 4px">Game time, ${esc(child.name)}! 🌈</h1>
-            <p class="hint" style="margin:0">Play, learn and beat your own high score.</p>
+            <p class="hint" style="margin:0">Play, learn and beat your own high score.${eduOnly ? " Educational mode is on." : ""}</p>
           </div>
-          <div class="coin-purse" aria-label="You have ${coins} coins">🪙 <strong>${coins}</strong> coins</div>
+          <span class="gz-timechip ${left <= 5 ? "low" : ""}" role="status">⏱️ ${left} min left today</span>
+          <div class="coin-purse" aria-label="You have ${child.coins || 0} coins">🪙 <strong>${child.coins || 0}</strong> coins</div>
         </section>
-        <h2 class="section-title">💰 Money maths</h2>
-        <div class="grid-videos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:8px">
-          ${card("coinquiz", "🪙", "Coin Quiz", "Questions about saving, spending and budgeting.", "easy", fmtBest(best.coinquiz, "correct"))}
-          ${card("changemaker", "🧾", "Change Maker", "Give the right change for a purchase.", "easy", fmtBest(best.changemaker, "correct"))}
-          ${card("goalmatch", "🐷", "Savings Goal Match", "Pick items that add up to the goal exactly.", "medium", fmtBest(best.goalmatch, "goals"))}
-          ${card("budget", "💰", "Budget Challenge", "Split your pocket money into needs, fun and savings jars.", "medium", fmtBest(best.budget, "levels"))}
-          ${card("runner", "🏃", "Savings Goal Runner", "Collect coins on the path and dodge spending traps!", "medium", fmtBest(best.runner, "coins"))}
+        <div class="chips" role="tablist" aria-label="Game categories">
+          <button class="cat-chip ${filter === "all" ? "active" : ""}" data-cat="all">🎮 All</button>
+          ${cats.map(c => `<button class="cat-chip ${filter === c.id ? "active" : ""}" data-cat="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</button>`).join("")}
         </div>
-        <h2 class="section-title">🕹️ More games</h2>
-        <div class="grid-videos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-          ${card("memory", "🧠", "Memory Match", "Find all the matching pairs!", "easy", best.memory ? best.memory + " moves" : "not played yet")}
-          ${card("math", "🔢", "Math Quiz", "Answer as many as you can in 60 seconds.", "easy", fmtBest(best.math, "correct"))}
-          ${card("mole", "🐹", "Tap the Mole", "Tap the mole before it hides!", "easy", fmtBest(best.mole, "taps"))}
+        <h2 class="section-title">🎯 ${filter === "all" ? "All games" : esc(MiniDB.gameCat(filter).name)} (${shown.length})</h2>
+        ${shown.length ? `<div class="gz-grid">${shown.map(card).join("")}</div>` : MiniDash.emptyState("🎮", "No games in this category for you yet.")}
+        ${section("🕘 Recently played", recent, "🕹️", "Play a game and it will show up here!")}
+        ${section("🔥 Popular games", popular, "🔥", "Be the first to play this week!")}
+        ${section("💡 Recommended for you", recommended, "💡", "You have played everything available!")}
+        ${section("❤️ Favourite games", favList, "❤️", "No favourites yet — tap the heart on a game!")}
+        <h2 class="section-title">🕹️ Classic mini games</h2>
+        <div class="gz-grid">
+          ${card({ id: "legacy-memory", name: "Memory Match (classic)", cat: "puzzle", age: 3, icon: "🧠", desc: "The original MiniTok memory game.", playable: true, status: "published", enabled: true })}
+          ${card({ id: "legacy-math", name: "Math Quiz (classic)", cat: "educational", age: 5, icon: "🔢", desc: "60-second addition sprint.", playable: true, status: "published", enabled: true })}
+          ${card({ id: "legacy-mole", name: "Tap the Mole (classic)", cat: "fun", age: 3, icon: "🐹", desc: "Tap the mole before it hides!", playable: true, status: "published", enabled: true })}
         </div>
-        <h2 class="section-title">🏆 My recent scores</h2>
-        <div id="my-scores"></div>
       </div>
       ${bottomNav("#/games")}`;
 
-    const list = scores().filter(s => s.userId === user.id).slice(0, 6);
-    el.querySelector("#my-scores").innerHTML = list.length
-      ? list.map(s => `<div class="card" style="margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <strong>${esc(GAME_NAMES[s.game] || s.game)}</strong>
-          <span>${esc(String(s.value))} <span class="hint">· ${MiniUI.fmtDate(s.at)}</span></span></div>`).join("")
-      : MiniDash.emptyState("🎮", "Play a game to see your scores here!");
+    // Legacy cards route to the classic games.
+    const legacy = { "legacy-memory": "#/games/memory", "legacy-math": "#/games/math", "legacy-mole": "#/games/mole" };
 
-    el.querySelectorAll(".game-card").forEach(c => {
-      const open = () => MiniRouter.go("#/games/" + c.dataset.game);
-      c.onclick = open;
-      c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+    el.querySelectorAll("[data-cat]").forEach(c => c.onclick = () => { window.__gzCat = c.dataset.cat; MiniRouter.render(); });
+    el.querySelectorAll("[data-fav]").forEach(b => b.onclick = () => {
+      const id = b.dataset.fav;
+      db.favGames = db.favGames || [];
+      const i = db.favGames.findIndex(f => f.childId === child.id && f.gameId === id);
+      if (i >= 0) db.favGames.splice(i, 1);
+      else db.favGames.push({ childId: child.id, gameId: id });
+      MiniDB.save();
+      MiniRouter.render();
+    });
+    el.querySelectorAll("[data-flag]").forEach(b => b.onclick = async () => {
+      const g = (db.games || []).find(x => x.id === b.dataset.flag);
+      const ok = await MiniUI.confirmDialog("Report " + ((g && g.name) || "this game") + " to a grown-up?");
+      if (!ok) return;
+      db.reports.unshift({ id: MiniDB.uid("rp"), type: "game", gameId: b.dataset.flag, userId: user.id, message: "Game reported: " + ((g && g.name) || b.dataset.flag), status: "open", at: Date.now() });
+      MiniDB.save();
+      MiniUI.toast("Thanks for telling us 🚩");
+    });
+    el.querySelectorAll(".gz-card[data-game]").forEach(c => {
+      const id = c.dataset.game;
+      if (!legacy[id]) return; // real zone cards navigate via their Play now link
+      c.querySelectorAll(".gz-play").forEach(p => p.onclick = e => { e.preventDefault(); MiniRouter.go(legacy[id]); });
     });
   });
 
@@ -142,7 +195,7 @@
   }
   window.__miniStage = stage;
 
-  // ---------- MEMORY MATCH ----------
+  // ---------- MEMORY MATCH (classic) ----------
   R("games/memory", { perm: "child" }, (el) => {
     cleanup();
     const user = MiniAuth.currentUser();
@@ -187,7 +240,7 @@
     });
   });
 
-  // ---------- MATH QUIZ ----------
+  // ---------- MATH QUIZ (classic) ----------
   R("games/math", { perm: "child" }, (el) => {
     cleanup();
     const user = MiniAuth.currentUser();
@@ -241,7 +294,7 @@
     ask();
   });
 
-  // ---------- TAP THE MOLE ----------
+  // ---------- TAP THE MOLE (classic) ----------
   R("games/mole", { perm: "child" }, (el) => {
     cleanup();
     const user = MiniAuth.currentUser();

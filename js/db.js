@@ -74,17 +74,62 @@
     requireParentApproval: true
   };
 
+  // ----- Games Zone catalog -----
+  // playable: a real game engine is wired up. Others are shown as "Coming soon" (never fake-playable).
+  const GAME_CATS = [
+    { id: "educational", name: "Educational", icon: "📚" },
+    { id: "puzzle", name: "Puzzle", icon: "🧩" },
+    { id: "creative", name: "Creative", icon: "🎨" },
+    { id: "fun", name: "Fun", icon: "🎈" },
+    { id: "brain", name: "Brain", icon: "🧠" }
+  ];
+
+  const GAMES = [
+    { id: "abc", name: "ABC Alphabet Game", cat: "educational", age: 3, icon: "🔤", desc: "Recognise letters and their first words.", playable: true, status: "published", enabled: true, thumbImg: "" },
+    { id: "numbers", name: "Learn Numbers", cat: "educational", age: 3, icon: "🔢", desc: "Count, match and trace numbers.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "spelling", name: "Spelling Challenge", cat: "educational", age: 5, icon: "✏️", desc: "Spell everyday words letter by letter.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "vocab", name: "English Vocabulary", cat: "educational", age: 5, icon: "🗣️", desc: "Learn new words with pictures.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "mathc", name: "Math Challenge", cat: "educational", age: 5, icon: "➕", desc: "A timed arithmetic quiz with three levels.", playable: true, status: "published", enabled: true, thumbImg: "" },
+    { id: "wordmatch", name: "Word Matching", cat: "educational", age: 4, icon: "🃏", desc: "Match words to the right pictures.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "jigsaw", name: "Jigsaw Puzzle", cat: "puzzle", age: 4, icon: "🧩", desc: "Drag tiles to rebuild the picture.", playable: true, status: "published", enabled: true, thumbImg: "" },
+    { id: "memory", name: "Memory Matching", cat: "puzzle", age: 3, icon: "🃏", desc: "Flip cards and find every pair.", playable: true, status: "published", enabled: true, thumbImg: "" },
+    { id: "finddiff", name: "Find the Difference", cat: "puzzle", age: 5, icon: "🔎", desc: "Spot what changed between pictures.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "shapes", name: "Shape Matching", cat: "puzzle", age: 3, icon: "🔺", desc: "Match shapes to their outlines.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "picture", name: "Picture Puzzle", cat: "puzzle", age: 5, icon: "🖼️", desc: "Unscramble a hidden picture.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "drawpad", name: "Kids Drawing Pad", cat: "creative", age: 3, icon: "🖍️", desc: "Draw with brushes, colours and an eraser.", playable: true, status: "published", enabled: true, thumbImg: "" },
+    { id: "coloring", name: "Coloring Book", cat: "creative", age: 3, icon: "📖", desc: "Fill friendly outlines with colour.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "paint", name: "Paint and Draw", cat: "creative", age: 4, icon: "🖌️", desc: "Free painting with fun textures.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "character", name: "Create Your Own Character", cat: "creative", age: 5, icon: "🧑‍🎨", desc: "Build a character from parts.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "bubble", name: "Bubble Pop", cat: "fun", age: 3, icon: "🫧", desc: "Pop bubbles before they float away.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "fruit", name: "Fruit Catcher", cat: "fun", age: 4, icon: "🍓", desc: "Catch falling fruit in your basket.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "balloon", name: "Balloon Matching", cat: "fun", age: 3, icon: "🎈", desc: "Match balloons by colour.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "candy", name: "Candy Matching", cat: "fun", age: 4, icon: "🍬", desc: "Swap candies to make matches.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "maze", name: "Maze Adventure", cat: "fun", age: 5, icon: "🌀", desc: "Guide the hero through the maze.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "animal", name: "Animal Matching", cat: "fun", age: 3, icon: "🐼", desc: "Match animals to their homes.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "memtest", name: "Memory Test", cat: "brain", age: 5, icon: "🧠", desc: "Remember growing sequences.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "pattern", name: "Pattern Recognition", cat: "brain", age: 5, icon: "🔁", desc: "What comes next in the pattern?", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "logic", name: "Logic Puzzles", cat: "brain", age: 6, icon: "🧮", desc: "Little brain teasers to solve.", playable: false, status: "published", enabled: true, thumbImg: "" },
+    { id: "counting", name: "Counting Challenge", cat: "brain", age: 4, icon: "🔢", desc: "Count fast under the timer.", playable: false, status: "published", enabled: true, thumbImg: "" }
+  ];
+
   function freshDb() {
     return {
       users: SAMPLE_USERS.map(u => ({ ...u })),
       children: [
-        { id: "c1", parentId: "u_parent", name: "Lily", age: 5, avatar: "🦊", dailyLimit: 60, ageLimit: 6, active: true, coins: 0 },
-        { id: "c2", parentId: "u_parent", name: "Max", age: 3, avatar: "🐻", dailyLimit: 30, ageLimit: 4, active: true, coins: 0 }
+        { id: "c1", parentId: "u_parent", name: "Lily", age: 5, avatar: "🦊", dailyLimit: 60, ageLimit: 6, active: true, coins: 0, gameLimit: 45, eduOnly: false, gameMaxAge: 12 },
+        { id: "c2", parentId: "u_parent", name: "Max", age: 3, avatar: "🐻", dailyLimit: 30, ageLimit: 4, active: true, coins: 0, gameLimit: 30, eduOnly: false, gameMaxAge: 12 }
       ],
       videos: SAMPLE_VIDEOS.map(v => ({ ...v })),
+      games: GAMES.map(g => ({ ...g })),
+      gameCats: GAME_CATS.map(c => ({ ...c })),
       reports: [],
       reviews: [],
       favorites: [],
+      favGames: [],
+      gameSessions: [],
+      gameProgress: [],
+      gameGallery: [],
+      blockedGames: [],
       history: [],
       notifications: [],
       audit: [],
@@ -112,6 +157,11 @@
     Object.keys(base).forEach(k => { if (d[k] === undefined) d[k] = base[k]; });
     if (!Array.isArray(d.users)) d.users = [];
 
+    // Games catalog: merge any newly shipped games into an older saved catalog without losing admin edits.
+    if (!Array.isArray(d.games)) d.games = [];
+    GAMES.forEach(g => { if (!d.games.some(x => x.id === g.id)) d.games.push({ ...g }); });
+    if (!Array.isArray(d.gameCats) || !d.gameCats.length) d.gameCats = GAME_CATS.map(c => ({ ...c }));
+
     // Fill in thumbnails and playable demo URLs for older saved videos (never overwrites an existing value).
     if (Array.isArray(d.videos)) {
       d.videos.forEach(v => {
@@ -128,9 +178,19 @@
     if (!Array.isArray(d.comments)) d.comments = [];
     if (!Array.isArray(d.gameScores)) d.gameScores = [];
     if (!Array.isArray(d.coinLedger)) d.coinLedger = [];
+    if (!Array.isArray(d.favGames)) d.favGames = [];
+    if (!Array.isArray(d.gameSessions)) d.gameSessions = [];
+    if (!Array.isArray(d.gameProgress)) d.gameProgress = [];
+    if (!Array.isArray(d.gameGallery)) d.gameGallery = [];
+    if (!Array.isArray(d.blockedGames)) d.blockedGames = [];
 
-    // Children: give older profiles a coin balance without touching existing values.
-    if (Array.isArray(d.children)) d.children.forEach(c => { if (c.coins === undefined) c.coins = 0; });
+    // Children: give older profiles a coin balance and the new gaming-control defaults.
+    if (Array.isArray(d.children)) d.children.forEach(c => {
+      if (c.coins === undefined) c.coins = 0;
+      if (c.gameLimit === undefined) c.gameLimit = 45;
+      if (c.eduOnly === undefined) c.eduOnly = false;
+      if (c.gameMaxAge === undefined) c.gameMaxAge = 12;
+    });
 
     // Find the Root Owner: the flagged root, else the known email, else the username "admin", else any super_admin.
     let root = d.users.find(u => u.root === true)
@@ -227,8 +287,11 @@
     DEFAULT_ROLE_PERMS,
     DEFAULT_SETTINGS,
     ROOT_EMAIL,
+    GAMES,
+    GAME_CATS,
     STATUSES: ["active", "inactive", "suspended", "pending", "banned"],
     catName: id => (CATEGORIES.find(c => c.id === id) || { name: id }).name,
-    catIcon: id => (CATEGORIES.find(c => c.id === id) || { icon: "🎈" }).icon
+    catIcon: id => (CATEGORIES.find(c => c.id === id) || { icon: "🎈" }).icon,
+    gameCat: id => ((db.gameCats || GAME_CATS).find(c => c.id === id) || { name: id, icon: "🎮" })
   };
 })();

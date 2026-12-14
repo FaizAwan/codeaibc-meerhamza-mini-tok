@@ -26,6 +26,20 @@
     });
   }
 
+  // Best score per child across all games (higher is better for every game except memory).
+  function bestGameScore(userId) {
+    const rows = (MiniDB.get().gameScores || []).filter(s => s.userId === userId);
+    if (!rows.length) return null;
+    return rows.reduce((best, r) => (best === null || r.value > best ? r.value : best), null);
+  }
+
+  function coinsToday(childId) {
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    return (MiniDB.get().coinLedger || [])
+      .filter(c => c.userId === childId && c.at >= start.getTime())
+      .reduce((a, c) => a + c.coins, 0);
+  }
+
   page("parent/dashboard", "Parent overview", "Everything about your children at a glance", (b, user) => {
     const kids = myChildren(user);
     const totalMin = kids.reduce((a, c) => a + minutesWatched(c.id), 0);
@@ -49,7 +63,14 @@
             <a class="btn btn-yellow btn-sm" href="#/parent/screen-time" data-go="#/parent/screen-time">Screen time</a>
             <a class="btn btn-peach btn-sm" href="#/parent/comments" data-go="#/parent/comments">Review comments 💬</a>
           </div></div>
-      </div>`;
+      </div>
+      <h2 class="section-title">🎮 Game activity</h2>
+      ${MiniDash.table([
+        { label: "Child", render: c => `${esc(c.avatar || "🦊")} <strong>${esc(c.name)}</strong>` },
+        { label: "Coins earned (total)", render: c => `🪙 ${c.coins || 0}` },
+        { label: "Coins today (cap 50)", render: c => `🪙 ${coinsToday(c.id)}` },
+        { label: "Best game score", render: c => { const s = bestGameScore(c.id); return s === null ? "—" : esc(String(s)); } }
+      ], kids, "No children to report on yet.")}`;
     MiniCharts.bar("pd-chart", kids.map(c => c.name), kids.map(c => minutesWatched(c.id)), "Minutes");
   });
 
@@ -69,12 +90,13 @@
         { label: "Age", render: c => esc(c.age) },
         { label: "Daily limit", render: c => c.dailyLimit + " min" },
         { label: "Age limit", render: c => c.ageLimit + "+" },
+        { label: "Coins", render: c => `🪙 ${c.coins || 0}` },
         { label: "Status", render: c => c.active ? MiniUI.statusBadge("approved") : `<span class="badge badge-bad">paused</span>` }
       ], kids, "No child profiles yet. Add one above.")}`;
     b.querySelector("#add-child").addEventListener("submit", e => {
       e.preventDefault();
       const db = MiniDB.get();
-      db.children.push({ id: MiniDB.uid("c"), parentId: user.id, name: b.querySelector("#cn").value.trim(), age: Number(b.querySelector("#ca").value), avatar: b.querySelector("#cav").value, dailyLimit: 60, ageLimit: 6, active: true });
+      db.children.push({ id: MiniDB.uid("c"), parentId: user.id, name: b.querySelector("#cn").value.trim(), age: Number(b.querySelector("#ca").value), avatar: b.querySelector("#cav").value, dailyLimit: 60, ageLimit: 6, active: true, coins: 0 });
       MiniDB.save();
       MiniUI.toast("Child profile added 🎉");
       MiniRouter.render();
@@ -199,7 +221,8 @@
       { label: "Child", render: c => esc(c.name) },
       { label: "Videos watched", render: c => MiniDB.get().history.filter(h => h.userId === c.id).length },
       { label: "Minutes (est.)", render: c => minutesWatched(c.id) },
-      { label: "Daily limit", render: c => c.dailyLimit + " min" }
+      { label: "Daily limit", render: c => c.dailyLimit + " min" },
+      { label: "Game coins", render: c => `🪙 ${c.coins || 0}` }
     ], kids, "No children to report on yet.");
   });
 

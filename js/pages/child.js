@@ -65,8 +65,8 @@
         <div class="stats-grid" style="margin-bottom:18px">
           ${MiniDash.statCard("Videos watched", watched, "🎥", "#9fd8f5")}
           ${MiniDash.statCard("My favourites", favs, "⭐", "#ffec9e")}
-          ${MiniDash.statCard("Categories", MiniDB.CATEGORIES.length, "🧩", "#b5ecd6")}
-          ${MiniDash.statCard("New videos", published.length, "🆕", "#ffd7bf")}
+          ${MiniDash.statCard("My coins", child.coins || 0, "🪙", "#ffd7bf")}
+          ${MiniDash.statCard("New videos", published.length, "🆕", "#b5ecd6")}
         </div>
         <h2 class="section-title">🧸 Pick a category</h2>
         <div class="chips">${MiniDB.CATEGORIES.map(c => `<a class="cat-chip" href="#/explore" data-go="#/explore">${c.icon} ${esc(c.name)}</a>`).join("")}</div>
@@ -509,6 +509,7 @@
           <div class="mascot-big" style="font-size:80px">${esc(child.avatar || "🦊")}</div>
           <h2>${esc(child.name)}</h2>
           <p class="hint">Age ${esc(String(child.age || "-"))} · Daily limit ${esc(String(child.dailyLimit || "-"))} minutes</p>
+          <p class="coin-purse" style="margin:10px auto">🪙 <strong>${child.coins || 0}</strong> coins earned in games</p>
           <button class="btn btn-danger" id="child-logout">🚪 Log out</button>
         </div>
       </div>

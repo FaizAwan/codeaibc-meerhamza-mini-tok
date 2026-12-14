@@ -1,4 +1,5 @@
-/* Kids games: Memory Match, Math Quiz and Tap the Mole. Scores are saved per child in MiniDB. */
+/* Kids games: Memory Match, Math Quiz and Tap the Mole, plus the Games hub that also links the
+   money-maths games in games-money.js. Scores are saved per child in MiniDB. */
 (function () {
   const R = MiniRouter.route;
   const esc = MiniUI.esc;
@@ -44,18 +45,28 @@
     const root = document.getElementById("game-stage");
     if (root) root.innerHTML = "";
     clearInterval(window.__gameTimer);
+    clearInterval(window.__gamePopTimer);
   }
+
+  // Shared with games-money.js so the money games use the same stage and navigation.
+  window.MiniGames = { myChild, scores, saveScore, bestScore, bottomNav, cleanup };
 
   // ---------- GAMES HUB ----------
   R("games", { perm: "child" }, (el) => {
     cleanup();
     const user = MiniAuth.currentUser();
     const child = myChild(user);
+    const db = MiniDB.get();
+    const coins = child.coins || 0;
     const best = {
       memory: bestScore(user, "memory"),
       math: bestScore(user, "math"),
-      mole: bestScore(user, "mole")
+      mole: bestScore(user, "mole"),
+      coinquiz: bestScore(user, "coinquiz"),
+      changemaker: bestScore(user, "changemaker"),
+      goalmatch: bestScore(user, "goalmatch")
     };
+    const fmtBest = (v, unit) => v ? v + " " + unit : "not played yet";
     el.innerHTML = `
       <div class="container-kid has-bottomnav">
         <section class="glass" style="padding:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px">
@@ -64,7 +75,27 @@
             <h1 style="margin:0 0 4px">Game time, ${esc(child.name)}! 🌈</h1>
             <p class="hint" style="margin:0">Play, learn and beat your own high score.</p>
           </div>
+          <div class="coin-purse" aria-label="You have ${coins} coins">🪙 <strong>${coins}</strong> coins</div>
         </section>
+        <h2 class="section-title">💰 Money maths</h2>
+        <div class="grid-videos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:8px">
+          <div class="card game-card" data-game="coinquiz" role="button" tabindex="0" aria-label="Play Coin Quiz">
+            <div style="font-size:44px">🪙</div><h3 style="margin:8px 0 2px">Coin Quiz</h3>
+            <p class="hint">Questions about saving, spending and budgeting.</p>
+            <p class="hint"><strong>Best:</strong> ${fmtBest(best.coinquiz, "correct")}</p>
+          </div>
+          <div class="card game-card" data-game="changemaker" role="button" tabindex="0" aria-label="Play Change Maker">
+            <div style="font-size:44px">🧾</div><h3 style="margin:8px 0 2px">Change Maker</h3>
+            <p class="hint">Give the right change for a purchase.</p>
+            <p class="hint"><strong>Best:</strong> ${fmtBest(best.changemaker, "correct")}</p>
+          </div>
+          <div class="card game-card" data-game="goalmatch" role="button" tabindex="0" aria-label="Play Savings Goal Match">
+            <div style="font-size:44px">🐷</div><h3 style="margin:8px 0 2px">Savings Goal Match</h3>
+            <p class="hint">Pick items that add up to the goal exactly.</p>
+            <p class="hint"><strong>Best:</strong> ${fmtBest(best.goalmatch, "goals")}</p>
+          </div>
+        </div>
+        <h2 class="section-title">🕹️ More games</h2>
         <div class="grid-videos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
           <div class="card game-card" data-game="memory" role="button" tabindex="0" aria-label="Play Memory Match">
             <div style="font-size:44px">🧠</div><h3 style="margin:8px 0 2px">Memory Match</h3>
@@ -90,7 +121,7 @@
     const list = scores().filter(s => s.userId === user.id).slice(0, 6);
     el.querySelector("#my-scores").innerHTML = list.length
       ? list.map(s => `<div class="card" style="margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <strong>${esc({ memory: "🧠 Memory Match", math: "🔢 Math Quiz", mole: "🐹 Tap the Mole" }[s.game] || s.game)}</strong>
+          <strong>${esc({ memory: "🧠 Memory Match", math: "🔢 Math Quiz", mole: "🐹 Tap the Mole", coinquiz: "🪙 Coin Quiz", changemaker: "🧾 Change Maker", goalmatch: "🐷 Savings Goal" }[s.game] || s.game)}</strong>
           <span>${esc(String(s.value))} <span class="hint">· ${MiniUI.fmtDate(s.at)}</span></span></div>`).join("")
       : MiniDash.emptyState("🎮", "Play a game to see your scores here!");
 
@@ -236,7 +267,7 @@
       holes[active].querySelector(".tm-mole").hidden = false;
     }
     const popTimer = setInterval(pop, 850);
-    window.__gameTimer = popTimer;
+    window.__gamePopTimer = popTimer;
 
     holes.forEach((h, i) => {
       h.onclick = () => {

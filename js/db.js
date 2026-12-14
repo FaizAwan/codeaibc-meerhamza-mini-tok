@@ -77,8 +77,8 @@
     return {
       users: SAMPLE_USERS.map(u => ({ ...u })),
       children: [
-        { id: "c1", parentId: "u_parent", name: "Lily", age: 5, avatar: "🦊", dailyLimit: 60, ageLimit: 6, active: true },
-        { id: "c2", parentId: "u_parent", name: "Max", age: 3, avatar: "🐻", dailyLimit: 30, ageLimit: 4, active: true }
+        { id: "c1", parentId: "u_parent", name: "Lily", age: 5, avatar: "🦊", dailyLimit: 60, ageLimit: 6, active: true, coins: 0 },
+        { id: "c2", parentId: "u_parent", name: "Max", age: 3, avatar: "🐻", dailyLimit: 30, ageLimit: 4, active: true, coins: 0 }
       ],
       videos: SAMPLE_VIDEOS.map(v => ({ ...v })),
       reports: [],
@@ -92,6 +92,8 @@
       approvedVideos: [],
       likes: [],
       comments: [],
+      gameScores: [],
+      coinLedger: [],
       rolePerms: JSON.parse(JSON.stringify(DEFAULT_ROLE_PERMS)),
       session: null,
       settings: { ...DEFAULT_SETTINGS },
@@ -123,6 +125,11 @@
     }
     if (!Array.isArray(d.likes)) d.likes = [];
     if (!Array.isArray(d.comments)) d.comments = [];
+    if (!Array.isArray(d.gameScores)) d.gameScores = [];
+    if (!Array.isArray(d.coinLedger)) d.coinLedger = [];
+
+    // Children: give older profiles a coin balance without touching existing values.
+    if (Array.isArray(d.children)) d.children.forEach(c => { if (c.coins === undefined) c.coins = 0; });
 
     // Find the Root Owner: the flagged root, else the known email, else the username "admin", else any super_admin.
     let root = d.users.find(u => u.root === true)
